@@ -1,0 +1,811 @@
+﻿$b64 = [System.IO.File]::ReadAllText("C:\Users\ADMIN\.gemini\antigravity\scratch\instagram-trading-automation\assets\header_bull_bear.b64")
+
+# ==========================================
+# 1. POST MARKET REPORT V3 (Bull & Bear + Big Brand Name)
+# ==========================================
+$postmarket_v3_html = @"
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,700;0,800;0,900;1,800;1,900&family=Poppins:wght@700;800;900&display=swap');
+  
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 1080px;
+    height: 1350px;
+    background: #04070a;
+    color: #ffffff;
+    font-family: 'Montserrat', sans-serif;
+    padding: 16px 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .canvas-frame {
+    width: 100%;
+    height: 100%;
+    border: 4px solid #ffcc00;
+    border-radius: 20px;
+    box-shadow: 0 0 35px rgba(255, 204, 0, 0.5), inset 0 0 20px rgba(255, 204, 0, 0.25);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: #06090e;
+    position: relative;
+  }
+
+  /* Big Prominent Brand Header Top Bar */
+  .brand-header-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: linear-gradient(90deg, rgba(255, 204, 0, 0.15) 0%, rgba(0, 0, 0, 0.8) 50%, rgba(255, 204, 0, 0.15) 100%);
+    border: 2px solid #ffd700;
+    border-radius: 14px;
+    padding: 8px 18px;
+    margin-bottom: 8px;
+    box-shadow: 0 0 15px rgba(255, 215, 0, 0.25);
+  }
+  .brand-huge {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .brand-huge h1 {
+    font-size: 36px;
+    font-weight: 900;
+    color: #ffffff;
+    letter-spacing: -0.5px;
+    text-shadow: 0 0 12px rgba(255, 215, 0, 0.6);
+  }
+  .brand-huge span.tagline {
+    font-size: 13px;
+    font-weight: 900;
+    color: #ffd700;
+    letter-spacing: 3px;
+    margin-left: 6px;
+  }
+
+  .big-date-badge {
+    background: linear-gradient(135deg, #ffcc00, #ff8c00);
+    color: #000;
+    padding: 8px 20px;
+    border-radius: 12px;
+    text-align: right;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.7);
+    line-height: 1.2;
+  }
+  .bd-date { font-size: 22px; font-weight: 900; }
+  .bd-day { font-size: 17px; font-weight: 900; letter-spacing: 1.5px; }
+
+  /* Bull & Bear 3D Artwork Media */
+  .bull-bear-media {
+    position: relative;
+    width: 100%;
+    height: 250px;
+    border-radius: 14px;
+    overflow: hidden;
+    margin-bottom: 8px;
+    border: 2px solid rgba(255, 204, 0, 0.4);
+  }
+  .bull-bear-media img { width: 100%; height: 100%; object-fit: cover; }
+  .bull-bear-overlay {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    background: linear-gradient(180deg, transparent 50%, rgba(6,9,14,0.85) 100%);
+  }
+
+  /* Giant Yellow Post Market Report Banner */
+  .main-hero-bar {
+    background: linear-gradient(90deg, #ffb703 0%, #ffd000 50%, #ffb703 100%);
+    border-radius: 14px;
+    padding: 10px 20px;
+    text-align: center;
+    box-shadow: 0 4px 20px rgba(255, 204, 0, 0.45);
+    margin-bottom: 10px;
+  }
+  .main-hero-title {
+    color: #000;
+    font-size: 46px;
+    font-weight: 900;
+    font-style: italic;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  /* Market Closing */
+  .closing-card {
+    background: #090e16;
+    border: 3px solid #ffcc00;
+    border-radius: 14px;
+    padding: 12px 20px;
+    box-shadow: 0 0 18px rgba(255, 204, 0, 0.25);
+    margin-bottom: 10px;
+  }
+  .closing-title {
+    text-align: center;
+    font-size: 24px;
+    font-weight: 900;
+    color: #ffcc00;
+    letter-spacing: 1.5px;
+    margin-bottom: 10px;
+    text-transform: uppercase;
+  }
+  .closing-rows {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 35px;
+  }
+  .c-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 20px;
+    font-weight: 900;
+  }
+  .c-lbl { color: #ffffff; }
+  .c-green { color: #00e676; font-size: 21px; font-weight: 900; text-shadow: 0 0 10px rgba(0, 230, 118, 0.3); }
+  .c-red { color: #ff3d00; font-size: 21px; font-weight: 900; text-shadow: 0 0 10px rgba(255, 61, 0, 0.3); }
+
+  /* Support & Resistance */
+  .snr-card { margin-bottom: 10px; }
+  .snr-header-pill {
+    background: linear-gradient(90deg, #ffb703, #ffd000);
+    color: #000;
+    text-align: center;
+    padding: 7px;
+    font-size: 20px;
+    font-weight: 900;
+    border-radius: 10px;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+  }
+  .snr-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .sup-block {
+    background: #07150c;
+    border: 2.5px solid #00c853;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .sup-pill {
+    background: #00873e;
+    color: #fff;
+    text-align: center;
+    font-size: 17px;
+    font-weight: 900;
+    padding: 5px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .sup-nums {
+    padding: 10px;
+    text-align: center;
+    font-size: 24px;
+    font-weight: 900;
+    color: #fff;
+    letter-spacing: 1px;
+  }
+
+  .res-block {
+    background: #190909;
+    border: 2.5px solid #ff1744;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .res-pill {
+    background: #b71c1c;
+    color: #fff;
+    text-align: center;
+    font-size: 17px;
+    font-weight: 900;
+    padding: 5px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .res-nums {
+    padding: 10px;
+    text-align: center;
+    font-size: 24px;
+    font-weight: 900;
+    color: #fff;
+    letter-spacing: 1px;
+  }
+
+  /* 2-Column Boxes */
+  .split-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+
+  .pill-green-hdr {
+    background: linear-gradient(90deg, #00b0ff, #00e676);
+    color: #000;
+    font-size: 18px;
+    font-weight: 900;
+    padding: 7px 14px;
+    border-radius: 10px 10px 0 0;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .pill-green-body {
+    background: #07150c;
+    border: 2px solid #00e676;
+    border-top: none;
+    border-radius: 0 0 10px 10px;
+    padding: 10px 16px;
+  }
+
+  .pill-red-hdr {
+    background: linear-gradient(90deg, #d50000, #ff1744);
+    color: #fff;
+    font-size: 18px;
+    font-weight: 900;
+    padding: 7px 14px;
+    border-radius: 10px 10px 0 0;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .pill-red-body {
+    background: #190909;
+    border: 2px solid #ff1744;
+    border-top: none;
+    border-radius: 0 0 10px 10px;
+    padding: 10px 16px;
+  }
+
+  .pill-gold-hdr {
+    background: linear-gradient(90deg, #ff9100, #ffd700);
+    color: #000;
+    font-size: 18px;
+    font-weight: 900;
+    padding: 7px 14px;
+    border-radius: 10px 10px 0 0;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .pill-gold-body {
+    background: #141108;
+    border: 2px solid #ffd700;
+    border-top: none;
+    border-radius: 0 0 10px 10px;
+    padding: 10px 16px;
+  }
+
+  .item-line {
+    display: flex;
+    justify-content: space-between;
+    font-size: 18px;
+    font-weight: 900;
+    margin-bottom: 5px;
+  }
+  .item-line:last-child { margin-bottom: 0; }
+  .it-name { color: #ffffff; }
+  .it-green { color: #00e676; font-weight: 900; }
+  .it-red { color: #ff3d00; font-weight: 900; }
+
+  /* Bottom Row */
+  .bottom-split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+  .fii-panel {
+    background: #090e16;
+    border: 2.5px solid #ffcc00;
+    border-radius: 10px;
+    padding: 10px 16px;
+  }
+  .fii-hdr { font-size: 17px; font-weight: 900; color: #ffcc00; text-transform: uppercase; margin-bottom: 4px; }
+  .fii-data { font-size: 17px; font-weight: 900; color: #ffffff; line-height: 1.35; }
+
+  .takeaway-panel {
+    background: #090e16;
+    border: 2.5px solid #ffcc00;
+    border-radius: 10px;
+    padding: 10px 16px;
+  }
+  .takeaway-hdr { font-size: 17px; font-weight: 900; color: #ffcc00; text-transform: uppercase; margin-bottom: 4px; }
+  .takeaway-text { font-size: 15px; font-weight: 800; color: #e0e0e0; line-height: 1.35; }
+
+  /* Footer */
+  .footer-banner {
+    background: #090e16;
+    border: 2px solid #ffcc00;
+    border-radius: 10px;
+    padding: 10px 20px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-weight: 900; font-size: 17px; color: #ffcc00;
+  }
+</style>
+</head>
+<body>
+
+  <div class="canvas-frame">
+
+    <!-- Big Branded Header Bar -->
+    <div class="brand-header-bar">
+      <div class="brand-huge">
+        <span style="font-size: 36px;">📈</span>
+        <h1>@tradestationn</h1>
+        <span class="tagline">TRADE • ANALYSE • GROW</span>
+      </div>
+      <div class="big-date-badge">
+        <div class="bd-date">📅 16 NOV 2026</div>
+        <div class="bd-day">MONDAY</div>
+      </div>
+    </div>
+
+    <!-- 3D Bull & Bear Duel Header Graphic -->
+    <div class="bull-bear-media">
+      <img src="data:image/jpeg;base64,$b64" alt="Bull vs Bear">
+      <div class="bull-bear-overlay"></div>
+    </div>
+
+    <!-- Giant Post Market Banner -->
+    <div class="main-hero-bar">
+      <div class="main-hero-title">POST MARKET REPORT</div>
+    </div>
+
+    <!-- Market Closing -->
+    <div class="closing-card">
+      <div class="closing-title">📊 MARKET CLOSING SUMMARY</div>
+      <div class="closing-rows">
+        <div class="c-row">
+          <span class="c-lbl">NIFTY 50:</span>
+          <span class="c-green">25,144.30 ▲ +58.25 (+0.23%)</span>
+        </div>
+        <div class="c-row">
+          <span class="c-lbl">SENSEX:</span>
+          <span class="c-green">81,106.65 ▲ +107.25 (+0.13%)</span>
+        </div>
+        <div class="c-row">
+          <span class="c-lbl">BANK NIFTY:</span>
+          <span class="c-green">51,741.25 ▲ +490.60 (+0.96%)</span>
+        </div>
+        <div class="c-row">
+          <span class="c-lbl">INDIA VIX:</span>
+          <span class="c-green">14.42 ▼ -0.45 (-3.02%)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Support & Resistance -->
+    <div class="snr-card">
+      <div class="snr-header-pill">NIFTY SUPPORT & RESISTANCE</div>
+      <div class="snr-grid">
+        <div class="sup-block">
+          <div class="sup-pill">SUPPORT</div>
+          <div class="sup-nums">25,050 | 24,950 | 24,850</div>
+        </div>
+        <div class="res-block">
+          <div class="res-pill">RESISTANCE</div>
+          <div class="res-nums">25,250 | 25,350 | 25,450</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sectors -->
+    <div class="split-grid">
+      <div>
+        <div class="pill-green-hdr">▲ TOP PERFORMERS</div>
+        <div class="pill-green-body">
+          <div class="item-line">
+            <span class="it-name">• Nifty PSU Bank</span>
+            <span class="it-green">+3.73%</span>
+          </div>
+          <div class="item-line">
+            <span class="it-name">• Nifty Pharma</span>
+            <span class="it-green">+1.65%</span>
+          </div>
+          <div class="item-line">
+            <span class="it-name">• Nifty Realty</span>
+            <span class="it-green">+0.77%</span>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="pill-red-hdr">▼ WEAK SECTORS</div>
+        <div class="pill-red-body">
+          <div class="item-line">
+            <span class="it-name">• Nifty IT</span>
+            <span class="it-red">-1.22%</span>
+          </div>
+          <div class="item-line">
+            <span class="it-name">• Nifty Metal</span>
+            <span class="it-red">-0.46%</span>
+          </div>
+          <div class="item-line">
+            <span class="it-name">• Nifty FMCG</span>
+            <span class="it-red">-0.15%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stocks -->
+    <div class="split-grid">
+      <div>
+        <div class="pill-gold-hdr">🏆 TOP NIFTY 50 GAINERS</div>
+        <div class="pill-gold-body">
+          <div class="item-line">
+            <span class="it-name">• SBI</span>
+            <span class="it-green">+2.56%</span>
+          </div>
+          <div class="item-line">
+            <span class="it-name">• Trent</span>
+            <span class="it-green">+2.02%</span>
+          </div>
+          <div class="item-line">
+            <span class="it-name">• Nestle India</span>
+            <span class="it-green">+1.91%</span>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="pill-red-hdr">🔻 TOP NIFTY 50 LOSERS</div>
+        <div class="pill-red-body">
+          <div class="item-line">
+            <span class="it-name">• Tata Steel</span>
+            <span class="it-red">-2.81%</span>
+          </div>
+          <div class="item-line">
+            <span class="it-name">• HCL Tech</span>
+            <span class="it-red">-2.43%</span>
+          </div>
+          <div class="item-line">
+            <span class="it-name">• UltraTech Cement</span>
+            <span class="it-red">-1.79%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom FII/DII -->
+    <div class="bottom-split">
+      <div class="fii-panel">
+        <div class="fii-hdr">🪙 FII - DII ACTIVITY</div>
+        <div class="fii-data">
+          FII: +7,212 Cr | DII: -7,173 Cr<br>
+          <span style="color: #00e676; font-size: 18px;">Net Flow: +39.69 Cr</span>
+        </div>
+      </div>
+
+      <div class="takeaway-panel">
+        <div class="takeaway-hdr">⚡ MARKET TAKEAWAY</div>
+        <div class="takeaway-text">
+          NIFTY firmly above 25,100; PSU Banks & Pharma leading the rally.
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-banner">
+      <div>📊 Follow @tradestationn for daily market updates</div>
+      <div style="color: #ffd700;">Save for Tomorrow 📌</div>
+    </div>
+
+  </div>
+
+</body>
+</html>
+"@
+[System.IO.File]::WriteAllText("C:\Users\ADMIN\.gemini\antigravity\scratch\instagram-trading-automation\fancy_postmarket_v3.html", $postmarket_v3_html)
+
+# ==========================================
+# 2. 30-SECOND QUIZ REEL COVER V3 (Bull & Bear + Big Brand Name)
+# ==========================================
+$quiz_reel_v3_html = @"
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,700;0,800;0,900;1,800;1,900&display=swap');
+  
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 1080px;
+    height: 1920px; /* Full 9:16 Vertical Reel Format */
+    background: #04070a;
+    color: #ffffff;
+    font-family: 'Montserrat', sans-serif;
+    padding: 24px 28px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .canvas-frame {
+    width: 100%;
+    height: 100%;
+    border: 4.5px solid #ffcc00;
+    border-radius: 24px;
+    box-shadow: 0 0 40px rgba(255, 204, 0, 0.55), inset 0 0 25px rgba(255, 204, 0, 0.25);
+    padding: 20px 22px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: #06090e;
+    position: relative;
+  }
+
+  /* Big Brand Header Bar */
+  .brand-header-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: linear-gradient(90deg, rgba(255, 204, 0, 0.15) 0%, rgba(0, 0, 0, 0.8) 50%, rgba(255, 204, 0, 0.15) 100%);
+    border: 2.5px solid #ffd700;
+    border-radius: 16px;
+    padding: 12px 24px;
+    margin-bottom: 12px;
+    box-shadow: 0 0 20px rgba(255, 215, 0, 0.3);
+  }
+  .brand-huge {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .brand-huge h1 {
+    font-size: 42px;
+    font-weight: 900;
+    color: #ffffff;
+    letter-spacing: -0.5px;
+    text-shadow: 0 0 15px rgba(255, 215, 0, 0.6);
+  }
+  .brand-huge span.tagline {
+    font-size: 15px;
+    font-weight: 900;
+    color: #ffd700;
+    letter-spacing: 3px;
+    margin-left: 8px;
+  }
+
+  .big-date-badge {
+    background: linear-gradient(135deg, #ffcc00, #ff8c00);
+    color: #000;
+    padding: 10px 24px;
+    border-radius: 14px;
+    text-align: right;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.7);
+    line-height: 1.25;
+  }
+  .bd-date { font-size: 24px; font-weight: 900; }
+  .bd-day { font-size: 19px; font-weight: 900; letter-spacing: 1.5px; }
+
+  /* Bull & Bear Duel Header Graphic */
+  .bull-bear-media {
+    position: relative;
+    width: 100%;
+    height: 380px;
+    border-radius: 18px;
+    overflow: hidden;
+    margin-bottom: 14px;
+    border: 2.5px solid rgba(255, 204, 0, 0.5);
+    box-shadow: 0 6px 25px rgba(0,0,0,0.6);
+  }
+  .bull-bear-media img { width: 100%; height: 100%; object-fit: cover; }
+  .bull-bear-overlay {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    background: linear-gradient(180deg, transparent 40%, rgba(6,9,14,0.9) 100%);
+  }
+
+  /* Audio Reel Badge */
+  .reel-audio-badge {
+    position: absolute;
+    bottom: 16px;
+    left: 20px;
+    background: rgba(0, 0, 0, 0.85);
+    border: 2px solid #00e676;
+    padding: 8px 18px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 16px;
+    font-weight: 900;
+    color: #00e676;
+  }
+
+  /* Quiz Hero Banner */
+  .main-hero-bar {
+    background: linear-gradient(90deg, #ffb703 0%, #ffd000 50%, #ffb703 100%);
+    border-radius: 16px;
+    padding: 14px 24px;
+    text-align: center;
+    box-shadow: 0 6px 24px rgba(255, 204, 0, 0.5);
+    margin-bottom: 16px;
+  }
+  .main-hero-title {
+    color: #000;
+    font-size: 52px;
+    font-weight: 900;
+    font-style: italic;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+  .main-hero-sub { color: #000; font-size: 19px; font-weight: 900; font-style: italic; }
+
+  /* Big Question Box */
+  .q-box {
+    background: #090e16;
+    border: 3px solid #ffcc00;
+    border-radius: 16px;
+    padding: 22px 26px;
+    font-size: 28px;
+    font-weight: 900;
+    line-height: 1.45;
+    color: #fff;
+    box-shadow: 0 0 22px rgba(255, 204, 0, 0.3);
+    margin-bottom: 16px;
+  }
+
+  /* Interactive Candlestick Chart SVG */
+  .chart-canvas {
+    background: #080c14;
+    border: 2.5px solid #ffcc00;
+    border-radius: 16px;
+    padding: 16px;
+    display: flex; justify-content: center; align-items: center;
+    margin-bottom: 16px;
+  }
+  .chart-canvas svg { width: 100%; max-height: 200px; }
+
+  /* Options with Big Bold Text */
+  .options-grid {
+    display: flex; flex-direction: column; gap: 14px; margin-bottom: 18px;
+  }
+  .opt-btn {
+    background: #0d1320;
+    border: 3px solid #ffcc00;
+    border-radius: 14px;
+    padding: 16px 24px;
+    font-size: 24px;
+    font-weight: 900;
+    color: #fff;
+    display: flex; align-items: center; gap: 20px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.6);
+  }
+  .opt-badge {
+    width: 50px; height: 50px;
+    background: linear-gradient(135deg, #ffd700, #ff9100);
+    color: #000;
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 900; font-size: 28px;
+  }
+
+  /* 30-Sec Countdown CTA */
+  .countdown-cta {
+    background: linear-gradient(90deg, rgba(255, 204, 0, 0.18), rgba(0, 230, 118, 0.18));
+    border: 3px dashed #ffcc00;
+    border-radius: 16px;
+    padding: 18px 24px;
+    text-align: center;
+    font-size: 26px;
+    font-weight: 900;
+    color: #ffcc00;
+    margin-bottom: 14px;
+  }
+
+  /* Footer */
+  .footer-banner {
+    background: #090e16;
+    border: 2.5px solid #ffcc00;
+    border-radius: 14px;
+    padding: 14px 24px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-weight: 900; font-size: 20px; color: #ffcc00;
+  }
+</style>
+</head>
+<body>
+
+  <div class="canvas-frame">
+
+    <!-- Big Branded Header Bar -->
+    <div class="brand-header-bar">
+      <div class="brand-huge">
+        <span style="font-size: 40px;">📈</span>
+        <h1>@tradestationn</h1>
+        <span class="tagline">TRADE • ANALYSE • GROW</span>
+      </div>
+      <div class="big-date-badge">
+        <div class="bd-date">📅 16 NOV 2026</div>
+        <div class="bd-day">MONDAY</div>
+      </div>
+    </div>
+
+    <!-- 3D Bull & Bear Duel Header Graphic -->
+    <div class="bull-bear-media">
+      <img src="data:image/jpeg;base64,$b64" alt="Bull vs Bear">
+      <div class="bull-bear-overlay"></div>
+      <div class="reel-audio-badge">
+        <span>🎵 Instrumental Trading Beat</span>
+      </div>
+    </div>
+
+    <!-- Reel Title Banner -->
+    <div class="main-hero-bar">
+      <div class="main-hero-title">30-SEC TRADING QUIZ</div>
+      <div class="main-hero-sub">Test Your Price Action IQ #42</div>
+    </div>
+
+    <!-- Question -->
+    <div class="q-box">
+      ❓ <strong>Question:</strong> Price breaks above major resistance with a long upper wick rejection (Shooting Star). What is the highest probability move?
+    </div>
+
+    <!-- Chart SVG -->
+    <div class="chart-canvas">
+      <svg viewBox="0 0 500 120">
+        <line x1="20" y1="45" x2="480" y2="45" stroke="#ff3d00" stroke-width="3.5" stroke-dasharray="6,4"/>
+        <text x="320" y="36" fill="#ff3d00" font-size="16" font-weight="900">MAJOR RESISTANCE</text>
+
+        <rect x="60" y="60" width="20" height="40" fill="#00e676" rx="2"/>
+        <line x1="70" y1="50" x2="70" y2="105" stroke="#00e676" stroke-width="3"/>
+
+        <rect x="120" y="50" width="20" height="35" fill="#00e676" rx="2"/>
+        <line x1="130" y1="40" x2="130" y2="95" stroke="#00e676" stroke-width="3"/>
+
+        <rect x="180" y="55" width="20" height="25" fill="#ff3d00" rx="2"/>
+        <line x1="190" y1="45" x2="190" y2="90" stroke="#ff3d00" stroke-width="3"/>
+
+        <rect x="240" y="46" width="20" height="35" fill="#00e676" rx="2"/>
+        <line x1="250" y1="40" x2="250" y2="90" stroke="#00e676" stroke-width="3"/>
+
+        <!-- Trap Candle -->
+        <rect x="300" y="46" width="24" height="15" fill="#ff3d00" rx="2"/>
+        <line x1="312" y1="8" x2="312" y2="70" stroke="#ff3d00" stroke-width="3.5"/>
+        <circle cx="312" cy="40" r="32" stroke="#ffd700" stroke-width="3.5" fill="none" stroke-dasharray="5,4"/>
+        <text x="355" y="24" fill="#ffd700" font-size="16" font-weight="900">⚠️ LIQUIDITY TRAP?</text>
+      </svg>
+    </div>
+
+    <!-- Options -->
+    <div class="options-grid">
+      <div class="opt-btn">
+        <div class="opt-badge">A</div>
+        <div>Strong Bullish Breakout Continuation (Buy Calls)</div>
+      </div>
+      <div class="opt-btn">
+        <div class="opt-badge">B</div>
+        <div>Liquidity Sweep / Bull Trap (Expect Sharp Reversal)</div>
+      </div>
+      <div class="opt-btn">
+        <div class="opt-badge">C</div>
+        <div>Multi-Day Sideways Consolidation Range</div>
+      </div>
+      <div class="opt-btn">
+        <div class="opt-badge">D</div>
+        <div>Guaranteed Opening Gap-Up Next Morning</div>
+      </div>
+    </div>
+
+    <!-- Countdown & Audio CTA -->
+    <div class="countdown-cta">
+      ⏳ 30 SECONDS TO ANSWER! Drop your choice in the comments 👇
+    </div>
+
+    <!-- Footer -->
+    <div class="footer-banner">
+      <div>📊 Follow @tradestationn for daily market reels</div>
+      <div style="color: #ffd700;">Save & Share 📌</div>
+    </div>
+
+  </div>
+
+</body>
+</html>
+"@
+[System.IO.File]::WriteAllText("C:\Users\ADMIN\.gemini\antigravity\scratch\instagram-trading-automation\fancy_quiz_reel_v3.html", $quiz_reel_v3_html)

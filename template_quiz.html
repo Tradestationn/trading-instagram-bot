@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800;900&family=Poppins:wght@600;700;800&display=swap');
+  
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 1080px;
+    height: 1350px;
+    background: radial-gradient(circle at 50% 10%, #151b28 0%, #080a0f 80%);
+    color: #ffffff;
+    font-family: 'Montserrat', sans-serif;
+    padding: 40px 45px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-logo {
+    width: 50px; height: 50px;
+    background: linear-gradient(135deg, #ffd700, #ff8c00);
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 26px; color: #000;
+  }
+  .brand-text h2 { font-size: 30px; font-weight: 800; color: #fff; }
+  .brand-text p { font-size: 12px; font-weight: 700; color: #f5a623; letter-spacing: 2px; }
+
+  .date-badge {
+    background: linear-gradient(135deg, #ffc837, #ff8008);
+    color: #000;
+    padding: 8px 18px;
+    border-radius: 12px;
+    font-weight: 800;
+    font-size: 15px;
+    text-align: right;
+  }
+
+  .hero-banner {
+    background: linear-gradient(135deg, #ffd700 0%, #ff9900 100%);
+    border-radius: 18px;
+    padding: 16px 26px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 6px 20px rgba(255, 215, 0, 0.25);
+    margin: 25px 0;
+  }
+  .hero-title {
+    color: #000;
+    font-size: 42px;
+    font-weight: 900;
+    font-style: italic;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .hero-sub { font-size: 16px; font-weight: 800; color: #1a1a1a; font-style: italic; }
+
+  /* Question Box */
+  .question-box {
+    background: #111520;
+    border: 2.5px solid #ffd700;
+    border-radius: 18px;
+    padding: 28px 24px;
+    font-size: 26px;
+    font-weight: 800;
+    line-height: 1.4;
+    color: #fff;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+    margin-bottom: 25px;
+  }
+
+  /* Options Grid */
+  .options-container {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-bottom: 25px;
+  }
+  .option-pill {
+    background: #181f30;
+    border: 2px solid rgba(255, 215, 0, 0.4);
+    border-radius: 14px;
+    padding: 18px 24px;
+    font-size: 20px;
+    font-weight: 700;
+    color: #e2e8f0;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .option-letter {
+    width: 40px;
+    height: 40px;
+    background: #ffd700;
+    color: #000;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 900;
+    font-size: 20px;
+  }
+
+  .cta-banner {
+    background: rgba(255, 215, 0, 0.12);
+    border: 2px dashed #ffd700;
+    border-radius: 16px;
+    padding: 18px 24px;
+    text-align: center;
+    font-size: 20px;
+    font-weight: 800;
+    color: #ffd700;
+    margin-bottom: 20px;
+  }
+
+  .footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 22px;
+    background: rgba(255, 215, 0, 0.1);
+    border: 1.5px solid #ffd700;
+    border-radius: 14px;
+    font-weight: 800;
+    font-size: 16px;
+    color: #ffd700;
+  }
+</style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="brand">
+      <div class="brand-logo">📈</div>
+      <div class="brand-text">
+        <h2>@tradestationn</h2>
+        <p>TRADE • ANALYSE • GROW</p>
+      </div>
+    </div>
+    <div class="date-badge">
+      📅 {{ date_str }}<br>{{ day_str }}
+    </div>
+  </div>
+
+  <div class="hero-banner">
+    <div class="hero-title">DAILY TRADING QUIZ</div>
+    <div class="hero-sub">Test Your Market IQ</div>
+  </div>
+
+  <div class="question-box">
+    ❓ {{ question }}
+  </div>
+
+  <div class="options-container">
+    <div class="option-pill">
+      <div class="option-letter">A</div>
+      <div>{{ option_a }}</div>
+    </div>
+    <div class="option-pill">
+      <div class="option-letter">B</div>
+      <div>{{ option_b }}</div>
+    </div>
+    <div class="option-pill">
+      <div class="option-letter">C</div>
+      <div>{{ option_c }}</div>
+    </div>
+    <div class="option-pill">
+      <div class="option-letter">D</div>
+      <div>{{ option_d }}</div>
+    </div>
+  </div>
+
+  <div class="cta-banner">
+    💬 Drop your answer (A, B, C, or D) below before checking the caption! 👇
+  </div>
+
+  <div class="footer">
+    <div>📊 Follow @tradestationn for daily market quizzes & setups</div>
+    <div style="color: #ffab00; font-size: 14px;">Save & Share 📌</div>
+  </div>
+
+</body>
+</html>

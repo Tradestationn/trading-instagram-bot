@@ -1,0 +1,7 @@
+.env
+session.json
+generated/
+__pycache__/
+*.pyc
+assets/trading_beat.wav
+manual_inputs.json

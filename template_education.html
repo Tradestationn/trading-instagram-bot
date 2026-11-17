@@ -1,0 +1,101 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800;900&family=Oswald:wght@400;600;700&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{width:1080px;height:1920px;background:#07071a;font-family:'Montserrat',sans-serif;color:#fff;overflow:hidden;display:flex;flex-direction:column;}
+
+  .topbar{display:flex;justify-content:space-between;align-items:flex-start;padding:40px 40px 32px;}
+  .brand{display:flex;align-items:center;gap:14px;}
+  .brand-icon{width:62px;height:62px;background:#FFB800;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:32px;}
+  .brand-name{font-size:32px;font-weight:900;color:#FFB800;letter-spacing:1px;}
+  .brand-tagline{font-size:12px;font-weight:600;color:#ccc;letter-spacing:3px;}
+  .date-badge{background:#FFB800;border-radius:14px;padding:12px 22px;text-align:center;}
+  .date-badge .dday{font-size:40px;font-weight:900;color:#07071a;line-height:1;}
+  .date-badge .dmon{font-size:14px;font-weight:800;color:#07071a;text-transform:uppercase;letter-spacing:1px;}
+  .date-badge .ddow{font-size:13px;font-weight:800;color:#07071a;text-transform:uppercase;}
+
+  .title-banner{background:linear-gradient(135deg,#FFB800,#ff8c00);margin:0 40px;border-radius:18px;padding:28px 36px;display:flex;justify-content:space-between;align-items:center;}
+  .banner-title{font-size:52px;font-weight:900;font-family:'Oswald',sans-serif;color:#07071a;text-transform:uppercase;letter-spacing:2px;line-height:1.1;max-width:72%;}
+  .banner-sub{font-size:18px;font-weight:700;color:#07071a;font-style:italic;text-align:right;}
+
+  .cards{margin:40px 40px 0;display:flex;flex-direction:column;gap:28px;}
+  .card{background:#0e0e2a;border:2.5px solid #FFB800;border-radius:20px;padding:30px 32px;display:flex;gap:22px;}
+  .card-num{width:52px;height:52px;background:#FFB800;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900;color:#07071a;flex-shrink:0;}
+  .card-body{}
+  .card-title{font-size:26px;font-weight:800;color:#FFB800;margin-bottom:10px;}
+  .card-text{font-size:19px;font-weight:600;color:#ccc;line-height:1.55;}
+
+  .takeaway{margin:40px 40px 0;background:#0e0e2a;border:2.5px solid #00c853;border-radius:20px;padding:30px 32px;display:flex;gap:18px;align-items:flex-start;}
+  .takeaway-icon{font-size:32px;flex-shrink:0;}
+  .takeaway-label{font-size:15px;font-weight:900;color:#00c853;text-transform:uppercase;letter-spacing:2px;margin-bottom:8px;}
+  .takeaway-text{font-size:21px;font-weight:800;color:#00c853;line-height:1.5;}
+
+  .footer{margin-top:auto;background:#0e0e2a;border-top:2px solid #FFB800;padding:24px 40px;display:flex;justify-content:space-between;align-items:center;}
+  .footer-left{font-size:17px;font-weight:700;color:#FFB800;}
+  .footer-right{font-size:17px;font-weight:700;color:#FFB800;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-icon">📈</div>
+    <div>
+      <div class="brand-name">@tradestationn</div>
+      <div class="brand-tagline">TRADE · ANALYSE · GROW</div>
+    </div>
+  </div>
+  <div class="date-badge">
+    <div class="dday">{{ day }}</div>
+    <div class="dmon">{{ month_year }}</div>
+    <div class="ddow">{{ weekday }}</div>
+  </div>
+</div>
+
+<div class="title-banner">
+  <div class="banner-title">{{ edu_title }}</div>
+  <div class="banner-sub">{{ edu_subtitle }}</div>
+</div>
+
+<div class="cards">
+  <div class="card">
+    <div class="card-num">1</div>
+    <div class="card-body">
+      <div class="card-title">{{ tip1_title }}</div>
+      <div class="card-text">{{ tip1_text }}</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-num">2</div>
+    <div class="card-body">
+      <div class="card-title">{{ tip2_title }}</div>
+      <div class="card-text">{{ tip2_text }}</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-num">3</div>
+    <div class="card-body">
+      <div class="card-title">{{ tip3_title }}</div>
+      <div class="card-text">{{ tip3_text }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="takeaway">
+  <div class="takeaway-icon">💡</div>
+  <div>
+    <div class="takeaway-label">GOLDEN TAKEAWAY:</div>
+    <div class="takeaway-text">{{ golden_takeaway }}</div>
+  </div>
+</div>
+
+<div class="footer">
+  <div class="footer-left">📊 Follow @tradestationn for daily market rules &amp; lessons</div>
+  <div class="footer-right">Save for Monday 🚀</div>
+</div>
+
+</body>
+</html>

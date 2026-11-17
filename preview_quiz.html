@@ -1,0 +1,111 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800;900&family=Oswald:wght@400;600;700&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{width:1080px;height:1920px;background:#07071a;font-family:'Montserrat',sans-serif;color:#fff;overflow:hidden;display:flex;flex-direction:column;}
+
+  .topbar{display:flex;justify-content:space-between;align-items:flex-start;padding:40px 40px 32px;}
+  .brand{display:flex;align-items:center;gap:14px;}
+  .brand-icon{width:62px;height:62px;background:#FFB800;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:32px;}
+  .brand-name{font-size:32px;font-weight:900;color:#FFB800;letter-spacing:1px;}
+  .brand-tagline{font-size:12px;font-weight:600;color:#ccc;letter-spacing:3px;}
+  .date-badge{background:#FFB800;border-radius:14px;padding:12px 22px;text-align:center;}
+  .date-badge .dday{font-size:40px;font-weight:900;color:#07071a;line-height:1;}
+  .date-badge .dmon{font-size:14px;font-weight:800;color:#07071a;text-transform:uppercase;letter-spacing:1px;}
+  .date-badge .ddow{font-size:13px;font-weight:800;color:#07071a;text-transform:uppercase;}
+
+  .title-banner{background:linear-gradient(135deg,#FFB800,#ff8c00);margin:0 40px;border-radius:18px;padding:28px 36px;display:flex;justify-content:space-between;align-items:center;}
+  .banner-title{font-size:60px;font-weight:900;font-family:'Oswald',sans-serif;color:#07071a;text-transform:uppercase;letter-spacing:2px;}
+  .banner-sub{font-size:20px;font-weight:700;color:#07071a;font-style:italic;text-align:right;}
+
+  .question-wrap{margin:40px 40px 0;background:#0e0e2a;border:2.5px solid #FFB800;border-radius:20px;padding:36px;}
+  .q-icon{font-size:40px;margin-bottom:14px;}
+  .q-text{font-size:32px;font-weight:800;color:#fff;line-height:1.45;}
+
+  .options{margin:36px 40px 0;display:flex;flex-direction:column;gap:22px;}
+  .option{background:#0e0e2a;border:2px solid rgba(255,184,0,0.5);border-radius:18px;padding:26px 32px;display:flex;align-items:center;gap:22px;}
+  .option-label{width:52px;height:52px;background:#FFB800;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:900;color:#07071a;flex-shrink:0;}
+  .option-text{font-size:24px;font-weight:700;color:#fff;}
+
+  .cta{margin:36px 40px 0;background:#0e0e2a;border:2px dashed #FFB800;border-radius:18px;padding:28px 36px;display:flex;align-items:center;gap:18px;}
+  .cta-icon{font-size:32px;}
+  .cta-text{font-size:22px;font-weight:800;color:#FFB800;line-height:1.3;}
+
+  .info-row{margin:30px 40px 0;display:flex;justify-content:space-between;align-items:center;}
+  .reel-badge{display:flex;align-items:center;gap:12px;}
+  .reel-dot{width:16px;height:16px;background:#ff4444;border-radius:50%;}
+  .reel-text{font-size:18px;font-weight:700;color:#ccc;letter-spacing:2px;text-transform:uppercase;}
+  .music-badge{background:#1db954;border-radius:24px;padding:10px 24px;font-size:16px;font-weight:800;color:#fff;display:flex;align-items:center;gap:10px;}
+
+  .answer-reveal{margin:30px 40px 0;background:#0e0e2a;border:2px solid #00c853;border-radius:18px;padding:26px 32px;}
+  .answer-label{font-size:14px;font-weight:900;color:#00c853;text-transform:uppercase;letter-spacing:2px;margin-bottom:8px;}
+  .answer-text{font-size:22px;font-weight:800;color:#fff;}
+
+  .footer{margin-top:auto;background:#0e0e2a;border-top:2px solid #FFB800;padding:24px 40px;display:flex;justify-content:space-between;align-items:center;}
+  .footer-left{font-size:17px;font-weight:700;color:#FFB800;}
+  .footer-right{font-size:17px;font-weight:700;color:#FFB800;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-icon">📈</div>
+    <div>
+      <div class="brand-name">@tradestationn</div>
+      <div class="brand-tagline">TRADE · ANALYSE · GROW</div>
+    </div>
+  </div>
+  <div class="date-badge">
+    <div class="dday">15</div>
+    <div class="dmon">NOV 2026</div>
+    <div class="ddow">SATURDAY</div>
+  </div>
+</div>
+
+<div class="title-banner">
+  <div class="banner-title">DAILY TRADING QUIZ</div>
+  <div class="banner-sub">Test Your<br>Market IQ</div>
+</div>
+
+<div class="question-wrap">
+  <div class="q-icon">❓</div>
+  <div class="q-text">Price breaks above a key resistance with a long upper wick. What is the most probable outcome?</div>
+</div>
+
+<div class="options">
+  <div class="option"><div class="option-label">A</div><div class="option-text">Strong Breakout Continuation (Buy Calls)</div></div>
+  <div class="option"><div class="option-label">B</div><div class="option-text">Liquidity Grab / False Breakout Trap</div></div>
+  <div class="option"><div class="option-label">C</div><div class="option-text">Multi-day Sideways Consolidation</div></div>
+  <div class="option"><div class="option-label">D</div><div class="option-text">Guaranteed Gap-up Next Morning</div></div>
+</div>
+
+<div class="cta">
+  <div class="cta-icon">💬</div>
+  <div class="cta-text">Drop your answer (A, B, C, or D) below before checking the caption! 👇</div>
+</div>
+
+<div class="answer-reveal">
+  <div class="answer-label">✅ CORRECT ANSWER:</div>
+  <div class="answer-text">B — Long upper wick = rejection at resistance = Liquidity Grab</div>
+</div>
+
+<div class="info-row">
+  <div class="reel-badge">
+    <div class="reel-dot"></div>
+    <div class="reel-text">DAILY QUIZ REEL</div>
+  </div>
+  <div class="music-badge">🎵 Instrumental Background</div>
+</div>
+
+<div class="footer">
+  <div class="footer-left">📊 Follow @tradestationn for daily market quizzes &amp; setups</div>
+  <div class="footer-right">Save &amp; Share 🚀</div>
+</div>
+
+</body>
+</html>
+

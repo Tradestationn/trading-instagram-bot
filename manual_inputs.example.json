@@ -1,0 +1,7 @@
+{
+  "_comment": "Copy to manual_inputs.json. Optional: values no free source provides reliably. Delete keys you don't need.",
+  "gift_nifty_price": 25120.5,
+  "gift_nifty_change": 75,
+  "fii": 2412,
+  "dii": 1873
+}
