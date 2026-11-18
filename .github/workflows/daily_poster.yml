@@ -12,8 +12,7 @@ on:
     - cron: '30 6 * * *'
     # 04:00 PM IST (10:30 UTC) - Post-Market Wrap
     - cron: '30 10 * * *'
-    # 08:00 PM IST (14:30 UTC) - Evening Lesson / Reel
-    - cron: '30 14 * * *'
+    
 
   # Allows manual 1-click test runs from GitHub web UI
   workflow_dispatch:
