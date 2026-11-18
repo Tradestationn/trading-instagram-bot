@@ -151,6 +151,9 @@ def get_slot_content(slot_name, data):
                      f"😨 India VIX: {data['vix']['price']} ({data['vix']['pct']})"]
             if g["price"] != "—":
                 lines.append(f"🌍 Gift Nifty: {g['price']} ({g['change']}) → {g['bias']}")
+            cues = data.get("global_cues") or []
+            if cues:
+                lines.append("🌍 Global cues: " + ", ".join(f"{c['name'].rstrip(':')} {c['val']}" for c in cues))
             lines += ["", f"🟢 Bullish above {nl['r1']}   🔴 Bearish below {nl['s1']}", "",
                       "Levels are classical pivot points from the previous session.",
                       "💡 Avoid impulsive 9:15 trades. Let the first 15-minute range form.",

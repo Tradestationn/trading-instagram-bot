@@ -69,6 +69,11 @@ def _thumb_path(result):
 
 
 def run(slot, dry_run=False, demo=False):
+    if slot == "voicetest":      # builds the narrated Hindi reel only (never posts) - for checking the voice
+        from narrated_reel import build
+        os.makedirs("generated", exist_ok=True)
+        build(os.path.join("generated", "voicetest_reel.mp4"), engine="edge")
+        return
     now = get_ist_now()
     print(f"[{now.strftime('%Y-%m-%d %H:%M:%S IST')}] slot={slot} demo={demo} dry_run={dry_run}")
 
@@ -108,7 +113,7 @@ def run(slot, dry_run=False, demo=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--slot", choices=["morning", "quiz", "closing", "reel"], default="morning")
+    parser.add_argument("--slot", choices=["morning", "quiz", "closing", "reel", "voicetest"], default="morning")
     parser.add_argument("--dry-run", action="store_true", help="render only, never post")
     parser.add_argument("--demo", action="store_true", help="use sample numbers (never posts)")
     args = parser.parse_args()

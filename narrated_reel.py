@@ -1,0 +1,286 @@
+"""
+Narrated, subtitled explainer reel  (voiceover + background music + animated chart + word-by-word subtitles)
+
+    python narrated_reel.py                       # best available voice (edge-tts if installed, else ffmpeg flite)
+    python narrated_reel.py --engine edge         # force the neural Indian-English voice (needs: pip install edge-tts)
+
+Pipeline: narration text -> TTS per scene (with word timings) -> timeline -> every frame drawn by the page's JS
+(window.renderAt(t)) -> Playwright screenshots piped into ffmpeg -> voice + ducked music + whoosh SFX mixed in.
+"""
+import argparse, asyncio, json, math, os, random, re, struct, subprocess, wave
+
+from jinja2 import Template
+
+import render_engine as R
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+FPS = 30
+VOICE = os.environ.get("TTS_VOICE", "hi-IN-SwaraNeural")   # Hindi: hi-IN-SwaraNeural (female) / hi-IN-MadhurNeural (male)
+SR = 44100
+
+# ---------------------------------------------------------------- narration script (one scene per visual beat)
+ZONE_SCRIPT = {
+    "title_words": [("SUPPORT", 0), ("IS A", 0), ("ZONE,", 1), ("NOT A", 0), ("LINE", 1)],
+    "scenes": [
+        "Why does your stop loss keep getting hit, right before the market moves?",
+        "Price falls, and buyers keep stepping in around the same area.",
+        "That area is support. But it is a zone, not a thin line. Count the touches. One. Two. Three.",
+        "Now wait for a confirmation candle. Enter after it, keep your stop just below the zone, and aim for the next level.",
+        "Trade the reaction at the zone, not the prediction before it. Follow for daily trading lessons.",
+    ],
+}
+
+ZONE_SCRIPT_HI = {
+    "title_words": [("सपोर्ट", 0), ("एक", 0), ("ज़ोन", 1), ("है,", 1), ("लाइन", 0), ("नहीं", 1)],
+    "title": "सपोर्ट एक ज़ोन है, लाइन नहीं", "subtitle": "स्टॉप लॉस हिट होना बंद करें",
+    "takeaway": "ज़ोन पर कीमत की प्रतिक्रिया को ट्रेड कीजिए, अंदाज़े को नहीं।",
+    "cta": "रोज़ के ट्रेडिंग सबक के लिए फॉलो करें", "foot": "सिर्फ़ शैक्षिक जानकारी · निवेश सलाह नहीं",
+    "scenes": [
+        "क्या आपका स्टॉप लॉस हर बार, मार्केट पलटने से ठीक पहले हिट हो जाता है?",
+        "कीमत गिरती है, और खरीदार बार-बार उसी इलाके में आ जाते हैं।",
+        "यही सपोर्ट है। लेकिन ये एक ज़ोन है, कोई पतली लाइन नहीं। टच गिनिए। एक। दो। तीन।",
+        "अब कन्फर्मेशन कैंडल का इंतज़ार कीजिए। उसके बाद एंट्री लीजिए, स्टॉप लॉस ज़ोन के ठीक नीचे रखिए, और टारगेट अगले लेवल पर।",
+        "ज़ोन पर कीमत की प्रतिक्रिया को ट्रेड कीजिए, अंदाज़े को नहीं। रोज़ ऐसे ट्रेडिंग सबक के लिए फॉलो कीजिए।",
+    ],
+}
+ZONE_SCRIPT.update(title="SUPPORT IS A ZONE, NOT A LINE", subtitle="Stop Getting Stopped Out",
+                   takeaway="Trade the reaction at the zone, not the prediction before it.",
+                   cta="FOLLOW @tradestationn FOR DAILY LESSONS", foot="Educational content only · Not investment advice")
+
+# ---------------------------------------------------------------- chart data (illustrative)
+_SEQ = [(130, 127), (127, 129), (129, 124), (124, 121), (121, 122.5), (122.5, 118), (118, 115), (115, 116),
+        (116, 111), (111, 108), (108, 104), (104, 101.5), (101.5, 106), (106, 109), (109, 107), (107, 103),
+        (103, 101), (101, 105), (105, 108), (108, 110), (110, 106), (106, 102), (102, 101.2), (101.2, 106.5),
+        (106.5, 111), (111, 109), (109, 115), (115, 119)]
+_LOWS = {11: 98.7, 16: 99.1, 22: 98.9}
+
+
+def candles():
+    out = []
+    for i, (o, c) in enumerate(_SEQ):
+        h = max(o, c) + 1.2 + (i % 3) * 0.4
+        l = _LOWS.get(i, min(o, c) - 1.0 - ((i + 1) % 3) * 0.4)
+        out.append({"o": o, "c": c, "h": round(h, 2), "l": round(l, 2)})
+    return out
+
+
+# ---------------------------------------------------------------- text to speech
+def _dur(path):
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+                       capture_output=True, text=True)
+    return float(r.stdout.strip())
+
+
+def _estimate_words(text, dur, lead=0.05):
+    """Spread the audio length over the words by character count (+ pause after punctuation)."""
+    words = text.split()
+    wts = [len(w) + (6 if re.search(r"[.,!?;:]$", w) else 0) + 2 for w in words]
+    tot, t, out = sum(wts), lead, []
+    span = max(0.1, dur - lead - 0.05)
+    for w, wt in zip(words, wts):
+        d = span * wt / tot
+        out.append({"w": w, "s": round(t, 3), "e": round(t + d, 3)})
+        t += d
+    return out
+
+
+def _tts_edge(text, path):
+    import edge_tts
+    words = []
+
+    async def go():
+        try:
+            com = edge_tts.Communicate(text, VOICE, rate="-4%", boundary="WordBoundary")
+        except TypeError:
+            com = edge_tts.Communicate(text, VOICE, rate="-4%")
+        with open(path, "wb") as f:
+            async for ch in com.stream():
+                if ch["type"] == "audio":
+                    f.write(ch["data"])
+                elif ch["type"] == "WordBoundary":
+                    s = ch["offset"] / 1e7
+                    words.append({"w": ch["text"], "s": round(s, 3), "e": round(s + ch["duration"] / 1e7, 3)})
+    asyncio.run(go())
+    dur = _dur(path)
+    if not words:                         # older/newer API without word events -> estimate
+        words = _estimate_words(text, dur)
+    return dur, words
+
+
+def _tts_flite(text, path):
+    clean = text.replace("'", "").replace(":", " ")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"flite=text='{clean}':voice=awb",
+                    "-af", "highpass=f=90,equalizer=f=2800:t=q:w=1:g=3,volume=1.8", path], check=True)
+    dur = _dur(path)
+    return dur, _estimate_words(text, dur)
+
+
+def _tts_silent(text, path):
+    n = len(text.split()); d = max(1.5, 0.42 * n)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono",
+                    "-t", f"{d:.2f}", path], check=True)
+    return d, _estimate_words(text, d)
+
+
+def synth(text, idx, outdir, engine):
+    if engine == "silent":
+        path = os.path.join(outdir, f"vo_{idx}.wav")
+        d, w = _tts_silent(text, path)
+        return path, d, w, "silent (preview only - no voice)"
+    if engine in ("edge", "auto"):
+        try:
+            path = os.path.join(outdir, f"vo_{idx}.mp3")
+            d, w = _tts_edge(text, path)
+            return path, d, w, "edge"
+        except Exception as e:
+            if engine == "edge":
+                raise
+            print(f"edge-tts unavailable ({type(e).__name__}) - falling back to ffmpeg flite voice")
+    path = os.path.join(outdir, f"vo_{idx}.wav")
+    d, w = _tts_flite(text, path)
+    return path, d, w, "flite"
+
+
+# ---------------------------------------------------------------- music + sfx
+def _whoosh(path, dur=0.7):
+    rng = random.Random(7)
+    n = int(SR * dur)
+    lp, out = 0.0, bytearray()
+    for i in range(n):
+        x = i / n
+        a = math.sin(math.pi * x) ** 1.6 * 0.5
+        k = 0.02 + 0.5 * x                      # rising cutoff = "swoosh"
+        lp += k * (rng.uniform(-1, 1) - lp)
+        out += struct.pack("<h", int(max(-1, min(1, lp * a * 2.2)) * 32000))
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(bytes(out))
+
+
+
+def soft_music(path, dur):
+    """Calm, warm background: slow pads + soft kalimba-style arpeggio, no drums. Pure numpy."""
+    import numpy as np
+    n = int(SR * dur); t = np.arange(n) / SR
+    bpm = 66; beat = 60 / bpm
+    prog = [(57, [0, 3, 7]), (53, [0, 4, 7]), (48, [0, 4, 7]), (55, [0, 4, 7])]   # Am F C G
+    mtof = lambda m: 440 * 2 ** ((m - 69) / 12)
+    out = np.zeros(n)
+    bar = beat * 4
+    for b in range(int(dur / bar) + 2):
+        root, iv = prog[b % 4]; t0 = b * bar
+        i0, i1 = int(t0 * SR), min(n, int((t0 + bar + 1.2) * SR))
+        if i0 >= n: break
+        tt = (np.arange(i0, i1) / SR) - t0
+        env = np.minimum(1, tt / 1.2) * np.exp(-np.maximum(0, tt - bar) * 2.2)
+        for k in iv:                                    # pad
+            f = mtof(root + k)
+            out[i0:i1] += 0.06 * env * (np.sin(2 * np.pi * f * (tt + 0)) + 0.5 * np.sin(2 * np.pi * f * 2 * tt))
+        out[i0:i1] += 0.09 * env * np.sin(2 * np.pi * mtof(root - 12) * tt)    # soft bass
+        for j, k in enumerate([0, 1, 2, 1, 2, 1, 0, 2]):        # arpeggio, 8th notes
+            ts = t0 + j * beat / 2
+            a0 = int(ts * SR); a1 = min(n, a0 + int(1.4 * SR))
+            if a0 >= n: break
+            ta = np.arange(a1 - a0) / SR
+            f = mtof(root + 12 + iv[k])
+            out[a0:a1] += 0.07 * np.exp(-ta * 3.2) * (np.sin(2 * np.pi * f * ta) + 0.25 * np.sin(2 * np.pi * f * 3 * ta))
+    out *= np.minimum(1, t / 2.0) * np.minimum(1, (dur - t) / 2.0)
+    out = out / max(1e-6, np.abs(out).max()) * 0.8
+    pcm = (out * 32000).astype("<i2").tobytes()
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(pcm)
+
+
+def mix_audio(scene_audio, starts, total, outdir):
+    """voice (delayed per scene) + music ducked under the voice + whoosh at every scene change."""
+    music = os.path.join(outdir, "music.wav"); soft_music(music, total)
+    wh = os.path.join(outdir, "whoosh.wav"); _whoosh(wh)
+    cmd = ["ffmpeg", "-y", "-loglevel", "error"]
+    for a in scene_audio:
+        cmd += ["-i", a]
+    cmd += ["-i", music, "-i", wh]
+    n = len(scene_audio)
+    f = []
+    for i, st in enumerate(starts):
+        ms = int((st + 0.25) * 1000)
+        f.append(f"[{i}:a]aresample={SR},aformat=channel_layouts=mono,adelay={ms}|{ms}[v{i}]")
+    f.append("".join(f"[v{i}]" for i in range(n)) + f"amix=inputs={n}:normalize=0:duration=longest,apad=whole_dur={total},"
+             f"atrim=0:{total},asplit=2[voice][vsc]")
+    f.append(f"[{n}:a]aresample={SR},aformat=channel_layouts=mono,atrim=0:{total},aecho=0.8:0.6:380|620:0.28|0.18,lowpass=f=5200,volume=0.42[mus]")
+    f.append("[mus][vsc]sidechaincompress=threshold=0.02:ratio=9:attack=15:release=450[duck]")
+    sf = []
+    for j, st in enumerate(starts[1:]):
+        ms = int(max(0, st - 0.12) * 1000)
+        f.append(f"[{n+1}:a]aresample={SR},aformat=channel_layouts=mono,volume=0.35,adelay={ms}|{ms}[w{j}]")
+        sf.append(f"[w{j}]")
+    f.append("[voice][duck]" + "".join(sf) + f"amix=inputs={2+len(sf)}:normalize=0:duration=first,"
+             f"alimiter=limit=0.95,afade=t=out:st={total-1.2}:d=1.2[out]")
+    mixed = os.path.join(outdir, "mix.m4a")
+    cmd += ["-filter_complex", ";".join(f), "-map", "[out]", "-c:a", "aac", "-b:a", "192k", mixed]
+    subprocess.run(cmd, check=True)
+    return mixed
+
+
+# ---------------------------------------------------------------- build
+def build(out_path, engine="auto", script=ZONE_SCRIPT_HI, lesson=None, frames_at=None):
+    from playwright.sync_api import sync_playwright
+    outdir = os.path.dirname(os.path.abspath(out_path)); os.makedirs(outdir, exist_ok=True)
+    work = os.path.join(outdir, "_narr"); os.makedirs(work, exist_ok=True)
+
+    scenes, words, starts, t, used = [], [], [], 0.0, "flite"
+    files = []
+    for i, text in enumerate(script["scenes"]):
+        path, d, w, used = synth(text, i, work, engine)
+        lead = 0.25
+        end = t + lead + d + (0.45 if i < len(script["scenes"]) - 1 else 3.2)
+        scenes.append({"s": round(t, 3), "e": round(end, 3)})
+        starts.append(t); files.append(path)
+        words += [{"w": x["w"], "s": round(t + lead + x["s"], 3), "e": round(t + lead + x["e"], 3)} for x in w]
+        t = end
+    total = round(t, 2)
+    print(f"Voice engine: {used} | scenes: {[round(s['e']-s['s'],1) for s in scenes]} | total {total}s")
+
+    lesson = lesson or {"title": script["title"], "subtitle": script["subtitle"]}
+    meta = {"duration": total, "scenes": scenes, "words": words, "candles": candles(), "ymin": 94, "ymax": 134,
+            "zone": [98.5, 102.5], "touches": [11, 16, 22], "confirm": 23, "entry": 106.5, "stop": 97.2, "target": 120,
+            "title_words": [{"t": a, "g": g} for a, g in script["title_words"]]}
+    with open(os.path.join(HERE, "template_narrated.html"), encoding="utf-8") as f:
+        html = Template(f.read()).render(hero_b64=R.get_hero_b64(), title=lesson["title"], subtitle=lesson["subtitle"],
+                                         takeaway=script["takeaway"], cta=script["cta"], foot=script["foot"],
+                                         meta_json=json.dumps(meta))
+    audio = mix_audio(files, starts, total, work)
+
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(FPS), "-c:v", "mjpeg", "-i", "-",
+           "-i", audio, "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+           "-pix_fmt", "yuv420p", "-r", str(FPS), "-c:a", "copy", "-t", str(total), "-movflags", "+faststart", out_path]
+    ff = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+    n = int(total * FPS)
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        try:
+            pg = b.new_page(viewport={"width": 1080, "height": 1920})
+            pg.set_content(html)
+            pg.wait_for_timeout(600)
+            for k in range(n):
+                tt = k / FPS
+                pg.evaluate("t => window.renderAt(t)", tt)
+                ff.stdin.write(pg.screenshot(type="jpeg", quality=88))
+                if frames_at and k in frames_at:
+                    pg.screenshot(path=os.path.join(outdir, f"narr_{tt:.1f}.png"))
+        finally:
+            b.close()
+    ff.stdin.close()
+    err = ff.stderr.read().decode(errors="ignore")
+    if ff.wait() != 0:
+        raise RuntimeError("ffmpeg failed: " + err[-800:])
+    print("Narrated reel:", out_path)
+    return out_path
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--engine", choices=["auto", "edge", "flite", "silent"], default="auto")
+    ap.add_argument("--out", default=os.path.join("generated", "narrated_reel.mp4"))
+    ap.add_argument("--lang", choices=["hi", "en"], default="hi")
+    ap.add_argument("--frames", action="store_true")
+    a = ap.parse_args()
+    build(a.out, a.engine, script=ZONE_SCRIPT_HI if a.lang == 'hi' else ZONE_SCRIPT, frames_at={int(x * FPS) for x in (1.5, 6, 12, 18, 24, 30, 36)} if a.frames else None)

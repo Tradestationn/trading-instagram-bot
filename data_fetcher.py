@@ -88,6 +88,27 @@ SECTOR_INDICES = {
 }
 
 
+# (flag, label, yahoo symbol, is_price)  - shown on the morning card
+GLOBAL_CUES = [
+    ("🇺🇸", "US Markets:", "^GSPC", False),
+    ("🇯🇵", "Japan Nikkei:", "^N225", False),
+    ("🇰🇷", "S. Korea Kospi:", "^KS11", False),
+    ("🛢️", "Crude (Brent):", "BZ=F", True),
+]
+
+
+def _global_cues(yf):
+    """[{'flag','name','val','cls'}] - skips anything that can't be fetched."""
+    out = []
+    for flag, name, sym, is_price in GLOBAL_CUES:
+        q = _quote(yf, sym)
+        if not q:
+            continue
+        val = f"${q['close']:.1f} ({fmt_pct(q['pct'])})" if is_price else fmt_pct(q["pct"])
+        out.append({"flag": flag, "name": name, "val": val, "cls": "up" if q["pct"] >= 0 else "dn"})
+    return out
+
+
 def _quote(yf, symbol):
     """Last session's numbers for one symbol, or None."""
     try:
@@ -218,6 +239,12 @@ def _demo_data():
         "trading_plan": {"bullish": "Above 25,150 → targets 25,250 / 25,350",
                          "bearish": "Below 24,950 → targets 24,850 / 24,800"},
         "market_takeaway": "DEMO DATA — not real market numbers.",
+        "global_cues": [
+            {"flag": "🇺🇸", "name": "US Markets:", "val": "+0.42%", "cls": "up"},
+            {"flag": "🇯🇵", "name": "Japan Nikkei:", "val": "-0.65%", "cls": "dn"},
+            {"flag": "🇰🇷", "name": "S. Korea Kospi:", "val": "+0.18%", "cls": "up"},
+            {"flag": "🛢️", "name": "Crude (Brent):", "val": "$91.2 (+1.1%)", "cls": "up"},
+        ],
     }
 
 
@@ -277,6 +304,11 @@ def fetch_live_market_data(demo=False, slot=None):
         data[key] = val or dash_rows
         if not val and label not in data["missing"]:
             data["missing"].append(label)
+
+    # Global cues (morning card). Optional: an empty list shows "unavailable" on the card.
+    data["global_cues"] = _global_cues(yf)
+    if not data["global_cues"]:
+        data["missing"].append("global_cues")
 
     # Manual overrides + FII/DII + Gift Nifty
     manual = _load_manual()

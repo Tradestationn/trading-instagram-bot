@@ -1,117 +1,65 @@
 ﻿<!DOCTYPE html>
-<html>
-<head>
-<meta charset="UTF-8">
+<html><head><meta charset="utf-8">
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800;900&family=Oswald:wght@400;600;700&display=swap');
-  *{margin:0;padding:0;box-sizing:border-box;}
-  body{width:1080px;height:1920px;background:#07071a;font-family:'Montserrat',sans-serif;color:#fff;overflow:hidden;display:flex;flex-direction:column;}
+{{ css }}
+{% set stage = stage|default(7) %}
+body { height: 1920px; } .page { height: 1920px; }
+.hero { height: 520px; }
+.topbar { top: 30px; }
+.qtitle { position: absolute; right: 28px; top: 190px; text-align: right; z-index: 4; width: 560px; }
+.qtitle h1 { font-size: 104px; line-height: .98; font-weight: 900; font-style: italic; text-shadow: 0 6px 0 rgba(0,0,0,.55); }
+.qtitle .ribbon { font-size: 46px; margin-top: 8px; }
+.qtitle .tagline { font-size: 32px; font-weight: 800; font-style: italic; margin-top: 12px; }
+.wrap { padding: 0 30px; position: relative; z-index: 3; height: 1236px; display: flex; flex-direction: column; gap: 20px; }
+.qbox { padding: 26px 30px; flex: none; }
+.qbox .q { font-size: 44px; font-weight: 900; line-height: 1.28; }
+.opt { display: flex; align-items: center; gap: 24px; flex: 1 1 0; max-height: 170px; padding: 0 26px; border-radius: 22px;
+       border: 3px solid rgba(255,194,26,.55); background: linear-gradient(180deg, #0e141b, #070a0f); }
+.opt .l { flex: none; width: 74px; height: 74px; border-radius: 18px; display: flex; align-items: center; justify-content: center;
+          background: linear-gradient(135deg, var(--gold), var(--gold2)); color: #0a0a0a; font-size: 42px; font-weight: 900; }
+.opt .t { font-size: 38px; font-weight: 800; line-height: 1.2; }
+.opt.right { border-color: var(--green); background: linear-gradient(180deg, #0c2a19, #07140d); box-shadow: 0 0 26px rgba(25,224,106,.45); }
+.opt.right .l { background: linear-gradient(135deg, #34f58a, #12b957); }
+.opt.dim { opacity: .38; }
+.hid { visibility: hidden; }
+.cta { flex: none; text-align: center; font-size: 33px; font-weight: 900; color: var(--gold);
+       border: 3px dashed var(--gold); border-radius: 20px; padding: 18px; }
+.reveal { flex: none; border-radius: 22px; padding: 22px 28px; border: 3px solid var(--green);
+          background: rgba(25,224,106,.10); box-shadow: 0 0 26px rgba(25,224,106,.35); }
+.reveal h3 { font-size: 30px; font-weight: 900; color: var(--green); letter-spacing: 1px; }
+.reveal p { font-size: 33px; font-weight: 800; margin-top: 8px; line-height: 1.3; }
+.wait { flex: none; border-radius: 22px; padding: 22px 28px; border: 3px solid #4a5260; }
+.wait h3 { font-size: 30px; font-weight: 900; color: var(--muted); letter-spacing: 1px; }
+.wait p { font-size: 30px; font-weight: 800; color: var(--muted); margin-top: 6px; }
+</style></head>
+<body><div class="page">
 
-  .topbar{display:flex;justify-content:space-between;align-items:flex-start;padding:40px 40px 32px;}
-  .brand{display:flex;align-items:center;gap:14px;}
-  .brand-icon{width:62px;height:62px;background:#FFB800;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:32px;}
-  .brand-name{font-size:32px;font-weight:900;color:#FFB800;letter-spacing:1px;}
-  .brand-tagline{font-size:12px;font-weight:600;color:#ccc;letter-spacing:3px;}
-  .date-badge{background:#FFB800;border-radius:14px;padding:12px 22px;text-align:center;}
-  .date-badge .dday{font-size:40px;font-weight:900;color:#07071a;line-height:1;}
-  .date-badge .dmon{font-size:14px;font-weight:800;color:#07071a;text-transform:uppercase;letter-spacing:1px;}
-  .date-badge .ddow{font-size:13px;font-weight:800;color:#07071a;text-transform:uppercase;}
-
-  .title-banner{background:linear-gradient(135deg,#FFB800,#ff8c00);margin:0 40px;border-radius:18px;padding:28px 36px;display:flex;justify-content:space-between;align-items:center;}
-  .banner-title{font-size:60px;font-weight:900;font-family:'Oswald',sans-serif;color:#07071a;text-transform:uppercase;letter-spacing:2px;}
-  .banner-sub{font-size:20px;font-weight:700;color:#07071a;font-style:italic;text-align:right;}
-
-  .question-wrap{margin:40px 40px 0;background:#0e0e2a;border:2.5px solid #FFB800;border-radius:20px;padding:36px;}
-  .q-icon{font-size:40px;margin-bottom:14px;}
-  .q-text{font-size:32px;font-weight:800;color:#fff;line-height:1.45;}
-
-  .options{margin:36px 40px 0;display:flex;flex-direction:column;gap:22px;}
-  .option{background:#0e0e2a;border:2px solid rgba(255,184,0,0.5);border-radius:18px;padding:26px 32px;display:flex;align-items:center;gap:22px;}
-  .option-label{width:52px;height:52px;background:#FFB800;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:900;color:#07071a;flex-shrink:0;}
-  .option-text{font-size:24px;font-weight:700;color:#fff;}
-
-  .cta{margin:36px 40px 0;background:#0e0e2a;border:2px dashed #FFB800;border-radius:18px;padding:28px 36px;display:flex;align-items:center;gap:18px;}
-  .cta-icon{font-size:32px;}
-  .cta-text{font-size:22px;font-weight:800;color:#FFB800;line-height:1.3;}
-
-  .info-row{margin:30px 40px 0;display:flex;justify-content:space-between;align-items:center;}
-  .reel-badge{display:flex;align-items:center;gap:12px;}
-  .reel-dot{width:16px;height:16px;background:#ff4444;border-radius:50%;}
-  .reel-text{font-size:18px;font-weight:700;color:#ccc;letter-spacing:2px;text-transform:uppercase;}
-  .music-badge{background:#1db954;border-radius:24px;padding:10px 24px;font-size:16px;font-weight:800;color:#fff;display:flex;align-items:center;gap:10px;}
-
-  .answer-reveal{margin:30px 40px 0;background:#0e0e2a;border:2px solid #00c853;border-radius:18px;padding:26px 32px;}
-  .answer-label{font-size:14px;font-weight:900;color:#00c853;text-transform:uppercase;letter-spacing:2px;margin-bottom:8px;}
-  .answer-text{font-size:22px;font-weight:800;color:#fff;}
-
-  .footer{margin-top:auto;background:#0e0e2a;border-top:2px solid #FFB800;padding:24px 40px;display:flex;justify-content:space-between;align-items:center;}
-  .footer-left{font-size:17px;font-weight:700;color:#FFB800;}
-  .footer-right{font-size:17px;font-weight:700;color:#FFB800;}
-</style>
-</head>
-<body>
-
-<div class="topbar">
-  <div class="brand">
-    <div class="brand-icon">📈</div>
-    <div>
-      <div class="brand-name">@tradestationn</div>
-      <div class="brand-tagline">TRADE · ANALYSE · GROW</div>
-    </div>
+  <div class="topbar">
+    <div class="brand"><div class="logo">📈</div>
+      <div><div class="handle">@tradestationn</div><div class="tag">TRADE · ANALYSE · GROW</div></div></div>
+    <div class="datebox"><b>{{ day }} {{ month_year }}</b><span>{{ weekday }}</span></div>
   </div>
-  <div class="date-badge">
-    <div class="dday">{{ day }}</div>
-    <div class="dmon">{{ month_year }}</div>
-    <div class="ddow">{{ weekday }}</div>
+
+  <div class="hero">
+    {% if hero_b64 %}<img class="bull" src="data:image/jpeg;base64,{{ hero_b64 }}">{% endif %}
+    <div class="qtitle"><h1>DAILY<br>TRADING</h1><div class="ribbon">QUIZ TIME</div><div class="tagline">Test Your Market IQ</div></div>
   </div>
-</div>
 
-<div class="title-banner">
-  <div class="banner-title">DAILY TRADING QUIZ</div>
-  <div class="banner-sub">Test Your<br>Market IQ</div>
-</div>
+  <div class="wrap">
+    <div class="card qbox"><div class="q" style="font-size:48px">❓ {{ question }}</div></div>
 
-<div class="question-wrap">
-  <div class="q-icon">❓</div>
-  <div class="q-text">{{ question }}</div>
-</div>
+    {% for l, t in options %}
+    <div class="opt {% if reveal and l == correct_letter %}right{% elif reveal %}dim{% endif %}{% if stage < loop.index + 1 %} hid{% endif %}">
+      <div class="l">{{ l }}</div><div class="t">{{ t }}</div></div>
+    {% endfor %}
 
-<div class="options">
-  <div class="option"><div class="option-label">A</div><div class="option-text">{{ opt_a }}</div></div>
-  <div class="option"><div class="option-label">B</div><div class="option-text">{{ opt_b }}</div></div>
-  <div class="option"><div class="option-label">C</div><div class="option-text">{{ opt_c }}</div></div>
-  <div class="option"><div class="option-label">D</div><div class="option-text">{{ opt_d }}</div></div>
-</div>
-
-<div class="cta">
-  <div class="cta-icon">💬</div>
-  <div class="cta-text">Drop your answer (A, B, C, or D) below before the reveal! 👇</div>
-</div>
-
-{% if reveal %}
-<div class="answer-reveal">
-  <div class="answer-label">✅ CORRECT ANSWER:</div>
-  <div class="answer-text">{{ correct_answer }} — {{ answer_explanation }}</div>
-</div>
-{% else %}
-<div class="answer-reveal" style="border-color:#555;">
-  <div class="answer-label" style="color:#aaa;">⏳ ANSWER REVEALED AT THE END</div>
-  <div class="answer-text" style="color:#aaa;">Pick A, B, C or D before it shows!</div>
-</div>
-{% endif %}
-
-<div class="info-row">
-  <div class="reel-badge">
-    <div class="reel-dot"></div>
-    <div class="reel-text">DAILY QUIZ REEL</div>
+    {% if reveal %}
+    <div class="reveal"><h3>✅ CORRECT ANSWER: {{ correct_answer }}</h3><p>{{ answer_explanation }}</p></div>
+    {% else %}
+    <div class="cta {% if stage < 6 %}hid{% endif %}">💬 Comment your answer (A, B, C or D) 👇</div>
+    <div class="wait {% if stage < 6 %}hid{% endif %}"><h3>⏳ ANSWER REVEALED AT THE END</h3><p>Pick before it shows!</p></div>
+    {% endif %}
   </div>
-  <div class="music-badge">🎵 Instrumental Background</div>
-</div>
 
-<div class="footer">
-  <div class="footer-left">📊 Follow @tradestationn for daily market quizzes &amp; setups</div>
-  <div class="footer-right">Save &amp; Share 🚀</div>
-</div>
-
-</body>
-</html>
+  <div class="footer" style="height:90px;"><span>📊 Follow <em>@tradestationn</em> for daily quizzes</span><span>Save &amp; Share 🚀</span></div>
+</div></body></html>

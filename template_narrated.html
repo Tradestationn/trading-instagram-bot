@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,800;0,900;1,800;1,900&family=Noto+Sans+Devanagari:wght@700;800;900&display=swap');
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root { --gold:#FFC21A; --gold2:#FF9A00; --green:#19E06A; --red:#FF4141; }
+html, body { width:1080px; height:1920px; background:#04060a; overflow:hidden; }
+body { position:relative; color:#fff; font-family:'Montserrat','Noto Sans Devanagari','Mukta','Poppins','Inter','Arial Black','Liberation Sans',Arial,sans-serif; }
+.abs { position:absolute; }
+#bg { left:0; top:0; width:1080px; height:1920px;
+  background: radial-gradient(900px 700px at 20% 100%, rgba(25,224,106,.22), transparent 65%),
+              radial-gradient(900px 700px at 90% 85%, rgba(255,194,26,.18), transparent 65%),
+              radial-gradient(900px 500px at 50% 0%, rgba(255,194,26,.12), transparent 70%), #04060a; }
+#hero { left:0; top:0; width:1080px; height:1250px; overflow:hidden;
+  -webkit-mask-image: linear-gradient(#000 55%, transparent 100%); mask-image: linear-gradient(#000 55%, transparent 100%); }
+#hero img { position:absolute; left:-80px; top:-20px; width:1240px; height:1240px; object-fit:cover; transform-origin:55% 40%; }
+#shade { left:0; top:0; width:1080px; height:1920px;
+  background: linear-gradient(rgba(0,0,0,.55), rgba(0,0,0,0) 22%, rgba(0,0,0,0) 45%, rgba(3,5,8,.92) 80%); }
+#fx { left:0; top:0; }
+#vig { left:0; top:0; width:1080px; height:1920px; box-shadow: inset 0 0 260px 40px rgba(0,0,0,.85); pointer-events:none; }
+
+/* top brand */
+#brand { left:36px; top:56px; display:flex; align-items:center; gap:16px; }
+#brand .logo { width:68px; height:68px; border-radius:18px; display:flex; align-items:center; justify-content:center; font-size:38px;
+  background:linear-gradient(135deg,var(--gold),var(--gold2)); box-shadow:0 0 24px rgba(255,194,26,.55); }
+#brand b { display:block; font-size:34px; font-weight:900; color:var(--gold); letter-spacing:.5px; }
+#brand span { font-size:19px; font-weight:800; letter-spacing:3px; color:#cfd5df; }
+#prog { left:0; top:0; height:8px; width:0; background:linear-gradient(90deg,var(--gold),var(--green)); box-shadow:0 0 16px var(--gold); }
+
+/* big title (scene 0) */
+#bigtitle { left:40px; right:40px; top:760px; text-align:center; font-weight:900; font-style:italic; line-height:1.02; }
+#bigtitle .w { display:inline-block; font-size:104px; line-height:1.25; margin:0 12px; text-shadow:0 8px 0 rgba(0,0,0,.6), 0 0 40px rgba(0,0,0,.8); }
+#bigtitle .g { color:var(--gold); }
+#kicker { left:0; right:0; top:1085px; text-align:center; font-size:30px; font-weight:900; letter-spacing:8px; color:var(--green); text-shadow:0 3px 10px #000; }
+
+/* small banner (later scenes) */
+#banner { left:40px; right:40px; top:160px; text-align:center; padding:18px 20px; border-radius:20px; border:3px solid var(--gold);
+  background:linear-gradient(90deg, rgba(0,0,0,.78), rgba(30,22,0,.78)); font-size:46px; font-weight:900; font-style:italic; color:var(--gold);
+  box-shadow:0 0 36px rgba(255,194,26,.35); }
+
+/* chart panel */
+#panel { left:40px; top:290px; width:1000px; height:800px; border-radius:26px; border:3px solid var(--gold); overflow:hidden;
+  background:linear-gradient(180deg, rgba(8,12,18,.86), rgba(4,6,10,.92)); box-shadow:0 0 44px rgba(255,194,26,.28), inset 0 0 40px rgba(0,0,0,.6); }
+#chart { position:absolute; left:0; top:0; }
+#plabel { left:24px; top:14px; position:absolute; font-size:21px; font-weight:900; font-style:italic; color:var(--gold); letter-spacing:.5px; }
+#plive { right:24px; top:16px; position:absolute; font-size:17px; font-weight:800; color:#aab2bf; letter-spacing:2px; }
+
+/* subtitles: TikTok-style, centered, no box */
+#subs { left:50px; right:50px; top:1215px; height:300px; display:flex; align-items:center; justify-content:center; text-align:center; }
+#subs .line { font-size:80px; font-weight:900; line-height:1.25; text-transform:uppercase; letter-spacing:.5px;
+  -webkit-text-stroke:0; paint-order:stroke fill; }
+#subs .wd { display:inline-block; margin:0 11px; color:#fff; opacity:.9;
+  text-shadow: 0 0 2px #000, 4px 4px 0 #000, -3px -3px 0 #000, 3px -3px 0 #000, -3px 3px 0 #000, 0 8px 22px rgba(0,0,0,.9); }
+#subs .wd.on { color:var(--gold); opacity:1; }
+
+/* takeaway */
+#take { left:50px; right:50px; top:420px; padding:48px 40px; text-align:center; border-radius:28px; border:4px solid var(--green);
+  background:linear-gradient(180deg, rgba(6,18,12,.9), rgba(3,8,6,.94)); box-shadow:0 0 60px rgba(25,224,106,.45); opacity:0; }
+#take small { display:block; font-size:30px; font-weight:900; letter-spacing:6px; color:var(--green); }
+#take p { margin-top:20px; font-size:64px; line-height:1.18; font-weight:900; font-style:italic; }
+#cta { left:120px; right:120px; top:1580px; text-align:center; padding:24px 10px; border-radius:60px; font-size:34px; font-weight:900; font-style:italic; color:#0a0a0a;
+  background:linear-gradient(90deg,var(--gold),var(--gold2)); box-shadow:0 0 40px rgba(255,194,26,.6); opacity:0; }
+#foot { left:0; right:0; top:1790px; text-align:center; font-size:26px; font-weight:800; letter-spacing:2px; color:#9aa3b2; }
+#flash { left:0; top:0; width:1080px; height:1920px; background:#fff; opacity:0; }
+</style></head>
+<body>
+<div id="bg" class="abs"></div>
+<div id="hero" class="abs"><img id="heroimg" src="data:image/jpeg;base64,{{ hero_b64 }}"></div>
+<div id="shade" class="abs"></div>
+<canvas id="fx" class="abs" width="1080" height="1920"></canvas>
+<div id="vig" class="abs"></div>
+
+<div id="prog" class="abs"></div>
+<div id="brand" class="abs"><div class="logo">📈</div><div><b>@tradestationn</b><span>TRADE · ANALYSE · GROW</span></div></div>
+
+<div id="kicker" class="abs">{{ subtitle }}</div>
+<div id="bigtitle" class="abs"></div>
+<div id="banner" class="abs">{{ title }}</div>
+
+<div id="panel" class="abs"><div id="plabel">PRICE ACTION · ILLUSTRATION</div><div id="plive">● LIVE EXAMPLE</div>
+  <canvas id="chart" width="1000" height="800"></canvas></div>
+
+<div id="subs" class="abs"><div class="line" id="subline"></div></div>
+
+<div id="take" class="abs"><small>⭐ GOLDEN RULE</small><p>{{ takeaway }}</p></div>
+<div id="cta" class="abs">{{ cta }}</div>
+<div id="foot" class="abs">{{ foot }}</div>
+<div id="flash" class="abs"></div>
+
+<script>
+const M = {{ meta_json|safe }};
+const C = M.candles, S = M.scenes, W = M.words;
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ease=x=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const outBack=x=>{x=clamp(x);const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+const $=id=>document.getElementById(id);
+const rnd=n=>{const x=Math.sin(n*127.1)*43758.5453;return x-Math.floor(x)};
+
+// ---- build big title ----
+const tw = M.title_words;
+$('bigtitle').innerHTML = tw.map((w,i)=>`<span class="w ${w.g?'g':''}" id="tw${i}">${w.t}</span>`).join(' ');
+
+// ---- subtitle chunks (<=3 words, break on punctuation) ----
+const chunks=[]; let cur=[];
+W.forEach((w,i)=>{ cur.push(w); const end=/[.,!?;:]$/.test(w.w);
+  if(cur.length>=3||end||i===W.length-1){chunks.push(cur);cur=[]} });
+chunks.forEach(c=>{c.s=c[0].s; c.e=c[c.length-1].e});
+
+// ---- chart geometry ----
+const cv=$('chart'), cx=cv.getContext('2d');
+const L=70,R=40,T=70,B=50, CW=1000-L-R, CH=800-T-B;
+const yv=v=>T+CH*(1-(v-M.ymin)/(M.ymax-M.ymin));
+const xi=i=>L+CW*(i+.5)/C.length;
+const bw=CW/C.length*0.62;
+
+function reveal(t){ // float number of candles revealed
+  const [s0,s1,s2,s3]=S;
+  if(t<=s1.s) return 0;
+  if(t<s2.s) return 8*ease((t-s1.s)/(s1.e-s1.s+.3));
+  if(t<s3.s) return 8+15*clamp((t-s2.s)/(s2.e-s2.s-.2));
+  return 23+5*ease((t-s3.s)/((s3.e-s3.s)*.55));
+}
+
+function drawChart(t){
+  cx.clearRect(0,0,1000,800);
+  // grid
+  cx.strokeStyle='rgba(255,255,255,.06)'; cx.lineWidth=1;
+  for(let k=0;k<=6;k++){const y=T+CH*k/6;cx.beginPath();cx.moveTo(L,y);cx.lineTo(1000-R,y);cx.stroke();}
+  const r=reveal(t);
+  // zone
+  const zs=S[2].s, za=ease((t-zs)/0.9);
+  if(za>0){
+    const y1=yv(M.zone[1]), y2=yv(M.zone[0]);
+    const pulse=.5+.5*Math.sin(t*4);
+    cx.fillStyle=`rgba(255,194,26,${(.14+.07*pulse)*za})`; cx.fillRect(L,y1,(CW)*za,y2-y1);
+    cx.strokeStyle=`rgba(255,194,26,${.9*za})`; cx.lineWidth=3; cx.setLineDash([14,9]);
+    cx.strokeRect(L,y1,CW*za,y2-y1); cx.setLineDash([]);
+    cx.fillStyle=`rgba(255,194,26,${za})`; cx.font='900 italic 26px Montserrat, Poppins, sans-serif';
+    cx.fillText('SUPPORT ZONE', L+10, y2+34);
+  }
+  // candles
+  const n=Math.ceil(r);
+  for(let i=0;i<n&&i<C.length;i++){
+    const f=clamp(r-i), k=C[i];
+    const c=k.o+(k.c-k.o)*f;
+    const hi=Math.max(k.o,c)+(k.h-Math.max(k.o,k.c))*f, lo=Math.min(k.o,c)-(Math.min(k.o,k.c)-k.l)*f;
+    const up=k.c>=k.o, col=up?'#19E06A':'#FF4141';
+    cx.strokeStyle=col; cx.fillStyle=col; cx.lineWidth=4;
+    cx.beginPath(); cx.moveTo(xi(i),yv(hi)); cx.lineTo(xi(i),yv(lo)); cx.stroke();
+    const yt=yv(Math.max(k.o,c)), yb=yv(Math.min(k.o,c));
+    cx.shadowColor=col; cx.shadowBlur=14; cx.fillRect(xi(i)-bw/2,yt,bw,Math.max(4,yb-yt)); cx.shadowBlur=0;
+  }
+  // touches
+  M.touches.forEach((ci,j)=>{
+    if(r>ci+.9){
+      const age=r-(ci+.9), a=clamp(age*3), px=xi(ci), py=yv(C[ci].l);
+      const ring=(age*1.6)%1;
+      cx.strokeStyle=`rgba(255,194,26,${(1-ring)*a})`; cx.lineWidth=4;
+      cx.beginPath(); cx.arc(px,py,16+ring*46,0,7); cx.stroke();
+      const sc=outBack(age*2);
+      cx.save(); cx.translate(px,py+86); cx.scale(sc,sc);
+      cx.fillStyle='#FFC21A'; cx.beginPath(); cx.arc(0,0,30,0,7); cx.fill();
+      cx.fillStyle='#0a0a0a'; cx.font='900 36px Montserrat, Poppins, sans-serif'; cx.textAlign='center'; cx.fillText(String(j+1),0,13);
+      cx.restore(); cx.textAlign='left';
+    }
+  });
+  // confirmation + trade plan
+  const s3=S[3].s;
+  if(t>s3){
+    const a=ease((t-s3)/0.6), ci=M.confirm, px=xi(ci);
+    cx.strokeStyle=`rgba(25,224,106,${a})`; cx.lineWidth=5;
+    cx.beginPath(); cx.arc(px,(yv(C[ci].o)+yv(C[ci].c))/2,52*(2-a),0,7); cx.stroke();
+    cx.fillStyle=`rgba(25,224,106,${a})`; cx.font='900 italic 26px Montserrat, Poppins, sans-serif';
+    cx.textAlign='right'; cx.fillText('CONFIRMATION', px-30, yv(C[ci].h)-48); cx.textAlign='left';
+    const dly=1.3, b=ease((t-s3-dly)/0.9);
+    if(b>0){
+      const e=M.entry, st=M.stop, tg=M.target, x0=px, x1=px+(1000-R-px)*b;
+      cx.fillStyle='rgba(255,65,65,.20)'; cx.fillRect(x0,yv(e),x1-x0,yv(st)-yv(e));
+      cx.fillStyle='rgba(25,224,106,.18)'; cx.fillRect(x0,yv(tg),x1-x0,yv(e)-yv(tg));
+      [['ENTRY',e,'#FFC21A'],['STOP',st,'#FF4141'],['TARGET',tg,'#19E06A']].forEach(([lab,v,col])=>{
+        cx.strokeStyle=col; cx.lineWidth=4; cx.setLineDash([]);
+        cx.beginPath(); cx.moveTo(x0,yv(v)); cx.lineTo(x1,yv(v)); cx.stroke();
+        cx.fillStyle=col; cx.font='900 26px Montserrat, Poppins, sans-serif';
+        cx.globalAlpha=b; cx.fillText(lab,1000-R-150,yv(v)-12); cx.globalAlpha=1;
+      });
+    }
+  }
+}
+
+// ---- particles ----
+const fx=$('fx').getContext('2d');
+function drawFx(t){
+  fx.clearRect(0,0,1080,1920);
+  for(let i=0;i<46;i++){
+    const sp=40+rnd(i)*90, x=(rnd(i+9)*1080+Math.sin(t*.6+i)*30+1080)%1080;
+    const y=1920-((t*sp+rnd(i+3)*2400)%2100)+100, r=1.5+rnd(i+5)*4.5;
+    const a=.18+.32*rnd(i+7)*(.6+.4*Math.sin(t*2+i));
+    const g=fx.createRadialGradient(x,y,0,x,y,r*4);
+    g.addColorStop(0,`rgba(255,200,60,${a})`); g.addColorStop(1,'rgba(255,200,60,0)');
+    fx.fillStyle=g; fx.beginPath(); fx.arc(x,y,r*4,0,7); fx.fill();
+  }
+  // light sweep
+  const sx=((t*260)%2400)-700;
+  const lg=fx.createLinearGradient(sx,0,sx+260,520);
+  lg.addColorStop(0,'rgba(255,255,255,0)'); lg.addColorStop(.5,'rgba(255,230,150,.07)'); lg.addColorStop(1,'rgba(255,255,255,0)');
+  fx.fillStyle=lg; fx.fillRect(0,0,1080,1920);
+}
+
+window.renderAt = function(t){
+  const D=M.duration;
+  $('prog').style.width=(1080*clamp(t/D))+'px';
+  const s0=S[0], s1=S[1], last=S[S.length-1];
+  // hero: ken burns + dim after scene 0
+  const k=t/D, sc=1.08+.26*k;
+  $('heroimg').style.transform=`scale(${sc}) translate(${-k*30}px,${-k*20}px)`;
+  const heroA = t<s1.s? 1 : t>=last.s ? .55+.2*ease((t-last.s)/1.0) : .2+.8*(1-ease((t-s1.s)/.8));
+  $('hero').style.opacity=heroA;
+  drawFx(t);
+  // title
+  const out=ease((t-s1.s+.1)/.5);
+  tw.forEach((w,i)=>{
+    const a=outBack((t-.25-i*.16)/.45);
+    const el=$('tw'+i); el.style.opacity=clamp(a*3)*(1-out);
+    el.style.transform=`translateY(${(1-clamp(a))*70}px) scale(${.7+.3*clamp(a)})`;
+  });
+  $('kicker').style.opacity=clamp((t-.1)/.4)*(1-out);
+  $('banner').style.opacity=out*(t>=last.s?0:1);
+  $('banner').style.transform=`translateY(${(1-out)*-40}px)`;
+  // chart panel
+  const pin=ease((t-s1.s)/.7), pout=ease((t-last.s)/.7);
+  $('panel').style.opacity=pin*(1-pout*.92);
+  $('panel').style.transform=`translateY(${(1-pin)*60}px) scale(${1-pout*.04})`;
+  drawChart(t);
+  // takeaway + cta
+  const ta=ease((t-last.s-.3)/.6);
+  $('take').style.opacity=ta; $('take').style.transform=`translateY(${(1-ta)*50}px) scale(${.95+.05*ta})`;
+  const ca=ease((t-last.s-1.2)/.5), pul=1+.035*Math.sin(t*6);
+  $('cta').style.opacity=ca; $('cta').style.transform=`scale(${pul})`;
+  // scene-change flash
+  let fl=0; S.forEach((s,i)=>{ if(i>0){const d=t-s.s; if(d>=0&&d<.18) fl=.28*(1-d/.18);} });
+  $('flash').style.opacity=fl;
+  // subtitles
+  const ch=chunks.find(c=>t>=c.s-.06&&t<=c.e+.45);
+  if(ch){
+    const pop=outBack((t-ch.s+.06)/.18);
+    $('subline').style.transform=`scale(${.88+.12*clamp(pop)})`;
+    $('subline').style.opacity=clamp((t-ch.s+.06)/.08);
+    let cu=-1; ch.forEach((w,i)=>{ if(t>=w.s) cu=i; });
+    $('subline').innerHTML=ch.map((w,i)=>`<span class="wd ${i===cu?'on':''}">${w.w}</span>`).join(' ');
+  } else $('subline').innerHTML='';
+};
+renderAt(0);
+</script>
+</body></html>
