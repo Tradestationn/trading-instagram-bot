@@ -43,11 +43,46 @@ def instagram_login():
     return cl
 
 
+def _pick_track(cl):
+    """Pick a different English instrumental track from Instagram's own music library each day."""
+    from market_calendar import get_ist_now
+
+    day = get_ist_now().toordinal()
+    queries = ["lofi instrumental", "cinematic instrumental", "chill instrumental", "piano instrumental",
+               "ambient instrumental", "trap instrumental", "upbeat instrumental", "motivational instrumental"]
+    for shift in range(len(queries)):                      # try the next query if one returns nothing usable
+        q = queries[(day + shift) % len(queries)]
+        tracks = [t for t in (cl.search_music(q) or []) if not getattr(t, "is_explicit", False)]
+        if tracks:
+            t = tracks[day % len(tracks)]
+            print(f"Music: '{q}' -> {getattr(t, 'title', '?')} - {getattr(t, 'display_artist', '')}")
+            return t
+    return None
+
+
+def _silent_copy(path):
+    import subprocess
+    out = str(path).replace(".mp4", "_noaudio.mp4")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(path), "-an", "-c:v", "copy", out], check=True)
+    return out
+
+
 def post(result, caption):
     cl = instagram_login()
     if result["type"] == "video":
-        print(f"Uploading reel {result['path']} ...")
-        media = cl.clip_upload(result["path"], caption=caption, thumbnail=_thumb_path(result))
+        media = None
+        if os.environ.get("IG_TRENDING_MUSIC", "1") != "0":
+            try:
+                track = _pick_track(cl)
+                if track is not None:
+                    print("Uploading reel with Instagram music ...")
+                    media = cl.clip_upload_as_reel_with_music(_silent_copy(result["path"]), caption, track)
+            except Exception as e:
+                print(f"Instagram music not available ({type(e).__name__}: {e}) - posting with built-in music")
+                media = None
+        if media is None:
+            print(f"Uploading reel {result['path']} ...")
+            media = cl.clip_upload(result["path"], caption=caption, thumbnail=_thumb_path(result))
     else:
         print(f"Uploading photo {result['path']} ...")
         media = cl.photo_upload(result["path"], caption=caption)

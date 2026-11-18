@@ -237,6 +237,33 @@ def _make_video(frames, out_video, pad=False):
     print(f"Video compiled: {out_video}")
 
 
+
+def _motion(slot, data, content, out_dir):
+    """Animated version of the three reels. Returns the result dict, or None if anything goes wrong (stills fallback)."""
+    try:
+        import motion_engine as M
+        from market_calendar import get_ist_now
+        v = M.variant_for(get_ist_now().toordinal())
+        print(f"Animation variant today: {v['name']}")
+        if slot == "morning":
+            base, tpl = _vars_morning(data), "template_morning_reel.html"
+            stages = [{"stage": i} for i in (1, 2, 3, 4)]; secs = (5, 5, 5, 8); thumb_stage = 3; special = {0: {"intro": [".title-wrap", ".hero .bull"]}}
+        elif slot == "closing":
+            base, tpl = _vars_closing(data), "template_postmarket_reel.html"
+            stages = [{"stage": i} for i in (1, 2, 3, 4)]; secs = (6, 5, 5, 8); thumb_stage = 3; special = {0: {"intro": [".banner", ".hero .chart"]}}
+        else:
+            base, tpl = _vars_quiz(data, content), "template_quiz_reel.html"
+            stages = [{"stage": i, "reveal": i >= 7} for i in range(1, 8)]; secs = (4, 2, 2, 2, 2, 8, 10); thumb_stage = 5
+            special = {0: {"intro": [".qtitle", ".qbox"]}, 5: {"countdown": True}, 6: {"force": [".reveal"], "confetti": True}}
+        video = os.path.join(out_dir, f"{slot}_reel.mp4")
+        thumb = os.path.join(out_dir, f"{slot}_thumb.png")
+        M.render_animated(tpl, base, stages, secs, video, thumb, thumb_stage, v, special)
+        return {"type": "video", "path": video, "thumb": thumb}
+    except Exception as e:
+        print(f"Animated render failed ({type(e).__name__}: {e}) - using the simple version instead")
+        return None
+
+
 # --------------------------------------------------------------------------- public entry point
 def render_slot(slot, data, content, out_dir=OUT_DIR):
     os.makedirs(out_dir, exist_ok=True)
@@ -255,6 +282,11 @@ def render_slot(slot, data, content, out_dir=OUT_DIR):
         return {"type": "photo", "path": path}
 
     sq, tall = {"width": 1080, "height": 1350}, {"width": 1080, "height": 1920}
+
+    if slot in ("morning", "closing", "quiz"):
+        res = _motion(slot, data, content, out_dir)
+        if res:
+            return res
 
     if slot == "morning":
         base = _vars_morning(data)

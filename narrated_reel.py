@@ -157,13 +157,13 @@ def _whoosh(path, dur=0.7):
 
 
 
-def soft_music(path, dur):
+def soft_music(path, dur, transpose=0):
     """Calm, warm background: slow pads + soft kalimba-style arpeggio, no drums. Pure numpy."""
     import numpy as np
     n = int(SR * dur); t = np.arange(n) / SR
     bpm = 66; beat = 60 / bpm
     prog = [(57, [0, 3, 7]), (53, [0, 4, 7]), (48, [0, 4, 7]), (55, [0, 4, 7])]   # Am F C G
-    mtof = lambda m: 440 * 2 ** ((m - 69) / 12)
+    mtof = lambda m: 440 * 2 ** ((m + transpose - 69) / 12)
     out = np.zeros(n)
     bar = beat * 4
     for b in range(int(dur / bar) + 2):
