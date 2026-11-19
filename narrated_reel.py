@@ -122,7 +122,14 @@ def _tts_silent(text, path):
     return d, _estimate_words(text, d)
 
 
+def _is_hindi(text):
+    return any("\u0900" <= ch <= "\u097f" for ch in text)
+
+
 def synth(text, idx, outdir, engine):
+    if engine in ("flite", "auto") and _is_hindi(text) and engine != "edge":
+        if engine == "flite":
+            raise RuntimeError("The flite voice cannot speak Hindi")
     if engine == "silent":
         path = os.path.join(outdir, f"vo_{idx}.wav")
         d, w = _tts_silent(text, path)
@@ -133,7 +140,7 @@ def synth(text, idx, outdir, engine):
             d, w = _tts_edge(text, path)
             return path, d, w, "edge"
         except Exception as e:
-            if engine == "edge":
+            if engine == "edge" or _is_hindi(text):
                 raise
             print(f"edge-tts unavailable ({type(e).__name__}) - falling back to ffmpeg flite voice")
     path = os.path.join(outdir, f"vo_{idx}.wav")
@@ -221,7 +228,7 @@ def mix_audio(scene_audio, starts, total, outdir):
 
 
 # ---------------------------------------------------------------- build
-def build(out_path, engine="auto", script=ZONE_SCRIPT_HI, lesson=None, frames_at=None):
+def build(out_path, engine="auto", script=ZONE_SCRIPT_HI, lesson=None, frames_at=None, thumb_png=None):
     from playwright.sync_api import sync_playwright
     outdir = os.path.dirname(os.path.abspath(out_path)); os.makedirs(outdir, exist_ok=True)
     work = os.path.join(outdir, "_narr"); os.makedirs(work, exist_ok=True)
@@ -232,7 +239,8 @@ def build(out_path, engine="auto", script=ZONE_SCRIPT_HI, lesson=None, frames_at
         path, d, w, used = synth(text, i, work, engine)
         lead = 0.25
         end = t + lead + d + (0.45 if i < len(script["scenes"]) - 1 else 3.2)
-        scenes.append({"s": round(t, 3), "e": round(end, 3)})
+        viz = (script.get("viz") or [None] * len(script["scenes"]))[i]
+        scenes.append({"s": round(t, 3), "e": round(end, 3), "viz": viz})
         starts.append(t); files.append(path)
         words += [{"w": x["w"], "s": round(t + lead + x["s"], 3), "e": round(t + lead + x["e"], 3)} for x in w]
         t = end
@@ -240,11 +248,11 @@ def build(out_path, engine="auto", script=ZONE_SCRIPT_HI, lesson=None, frames_at
     print(f"Voice engine: {used} | scenes: {[round(s['e']-s['s'],1) for s in scenes]} | total {total}s")
 
     lesson = lesson or {"title": script["title"], "subtitle": script["subtitle"]}
-    meta = {"duration": total, "scenes": scenes, "words": words, "candles": candles(), "ymin": 94, "ymax": 134,
+    meta = {"kind": script.get("kind", "zone"), "duration": total, "scenes": scenes, "words": words, "candles": candles(), "ymin": 94, "ymax": 134,
             "zone": [98.5, 102.5], "touches": [11, 16, 22], "confirm": 23, "entry": 106.5, "stop": 97.2, "target": 120,
             "title_words": [{"t": a, "g": g} for a, g in script["title_words"]]}
     with open(os.path.join(HERE, "template_narrated.html"), encoding="utf-8") as f:
-        html = Template(f.read()).render(hero_b64=R.get_hero_b64(), title=lesson["title"], subtitle=lesson["subtitle"],
+        html = Template(f.read()).render(hero_b64=R.get_hero_b64(), title=lesson["title"], subtitle=lesson["subtitle"], plabel=script.get("plabel", "PRICE ACTION · ILLUSTRATION"),
                                          takeaway=script["takeaway"], cta=script["cta"], foot=script["foot"],
                                          meta_json=json.dumps(meta))
     audio = mix_audio(files, starts, total, work)
@@ -264,6 +272,8 @@ def build(out_path, engine="auto", script=ZONE_SCRIPT_HI, lesson=None, frames_at
                 tt = k / FPS
                 pg.evaluate("t => window.renderAt(t)", tt)
                 ff.stdin.write(pg.screenshot(type="jpeg", quality=88))
+                if thumb_png and k == int(2.2 * FPS):
+                    pg.screenshot(path=thumb_png)
                 if frames_at and k in frames_at:
                     pg.screenshot(path=os.path.join(outdir, f"narr_{tt:.1f}.png"))
         finally:
@@ -276,11 +286,28 @@ def build(out_path, engine="auto", script=ZONE_SCRIPT_HI, lesson=None, frames_at
     return out_path
 
 
+def render_edu(lesson_title, out_dir="generated", engine="edge"):
+    """8 PM reel: Hindi narrated lesson. Returns (result dict, Hindi caption)."""
+    from edu_scripts import SCRIPTS, TAGS
+    sc = SCRIPTS[lesson_title]
+    os.makedirs(out_dir, exist_ok=True)
+    video = os.path.join(out_dir, "reel_narrated.mp4")
+    thumb = os.path.join(out_dir, "reel_thumb.png")
+    build(video, engine=engine, script=sc, thumb_png=thumb)
+    caption = sc["caption"] + "\n\n" + TAGS
+    return {"type": "video", "path": video, "thumb": thumb, "keep_audio": True}, caption
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--engine", choices=["auto", "edge", "flite", "silent"], default="auto")
     ap.add_argument("--out", default=os.path.join("generated", "narrated_reel.mp4"))
     ap.add_argument("--lang", choices=["hi", "en"], default="hi")
+    ap.add_argument("--lesson", default=None, help="title key from edu_scripts.SCRIPTS")
     ap.add_argument("--frames", action="store_true")
     a = ap.parse_args()
+    if a.lesson:
+        from edu_scripts import SCRIPTS
+        build(a.out, a.engine, script=SCRIPTS[a.lesson], frames_at={int(x * FPS) for x in (7, 12, 17, 22, 28)} if a.frames else None)
+        raise SystemExit
     build(a.out, a.engine, script=ZONE_SCRIPT_HI if a.lang == 'hi' else ZONE_SCRIPT, frames_at={int(x * FPS) for x in (1.5, 6, 12, 18, 24, 30, 36)} if a.frames else None)

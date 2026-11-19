@@ -71,7 +71,7 @@ def post(result, caption):
     cl = instagram_login()
     if result["type"] == "video":
         media = None
-        if os.environ.get("IG_TRENDING_MUSIC", "1") != "0":
+        if os.environ.get("IG_TRENDING_MUSIC", "1") != "0" and not result.get("keep_audio"):
             try:
                 track = _pick_track(cl)
                 if track is not None:
@@ -127,7 +127,17 @@ def run(slot, dry_run=False, demo=False):
     content = get_slot_content(slot, data)
     print(f"Content: [{content.get('tag')}] {content.get('title')}")
 
-    result = render_slot(slot, data, content)
+    result = None
+    if slot == "reel":       # 8 PM: Hindi narrated lesson (voice + subtitles + music); falls back to the simple reel
+        try:
+            from narrated_reel import render_edu
+            result, hindi_caption = render_edu(content["lesson"]["title"], engine="silent" if demo else "edge")
+            content["caption"] = hindi_caption
+        except Exception as e:
+            print(f"Narrated reel failed ({type(e).__name__}: {e}) - using the simple reel instead")
+            result = None
+    if result is None:
+        result = render_slot(slot, data, content)
     print(f"Rendered {result['type']}: {result['path']}")
 
     with open(os.path.join("generated", f"{slot}_caption.txt"), "w", encoding="utf-8") as f:
