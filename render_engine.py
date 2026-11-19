@@ -118,6 +118,7 @@ def _vars_morning(data):
             {"label": "SENSEX", "price": s["price"], "chg": arrow(s["pct"]), "cls": chg_class(s["pct"])},
             {"label": "INDIA VIX", "price": v["price"], "chg": arrow(v["pct"]), "cls": chg_class(v["pct"])},
         ],
+        "gift_title": g.get("title", "Gift Nifty – Early Indication"), "gift_unit": g.get("unit", " Points"),
         "gift_nifty": g["price"], "gift_diff": g["change"], "gift_class": chg_class(g["change"]),
         "gift_signal": g.get("bias", "Check Gift Nifty before the bell"), "gift_signal_class": sig_cls,
         "cues": data.get("global_cues", []),

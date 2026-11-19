@@ -150,7 +150,7 @@ def render_animated(template_file, base_vars, stages, secs, out_video, thumb_png
 
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(FPS), "-c:v", "mjpeg", "-i", "-",
            "-i", music, "-map", "0:v", "-map", "1:a",
-           "-af", f"aecho=0.8:0.6:380|620:0.28|0.18,lowpass=f=5200,volume=0.5,afade=t=out:st={total-1.5}:d=1.5",
+           "-af", f"aecho=0.8:0.6:380|620:0.28|0.18,lowpass=f=5200,volume=1.0,afade=t=out:st={total-1.5}:d=1.5",
            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-r", str(FPS),
            "-c:a", "aac", "-b:a", "192k", "-t", str(total), "-movflags", "+faststart", out_video]
     ff = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)

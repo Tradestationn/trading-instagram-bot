@@ -150,7 +150,7 @@ def get_slot_content(slot_name, data):
                      f"   Support: {bl['s1']} / {bl['s2']}  |  Resistance: {bl['r1']} / {bl['r2']}",
                      f"😨 India VIX: {data['vix']['price']} ({data['vix']['pct']})"]
             if g["price"] != "—":
-                lines.append(f"🌍 Gift Nifty: {g['price']} ({g['change']}) → {g['bias']}")
+                lines.append(f"🌍 {g.get('title', 'Gift Nifty').split(' –')[0]}: {g['price']} ({g['change']}) → {g['bias']}")
             cues = data.get("global_cues") or []
             if cues:
                 lines.append("🌍 Global cues: " + ", ".join(f"{c['name'].rstrip(':')} {c['val']}" for c in cues))

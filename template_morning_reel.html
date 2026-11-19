@@ -72,9 +72,9 @@ body { height: 1920px; } .page { height: 1920px; }
       <div class="card"><div class="ctitle">📊 Previous Market Closing</div>
         <div class="body">{% for r in closing_rows %}
           <div class="stat"><span class="n">{{ r.label }}</span><span class="v">{{ r.price }}</span><span class="c {{ r.cls }}">{{ r.chg }}</span></div>{% endfor %}</div></div>
-      <div class="card"><div class="ctitle">🌐 Gift Nifty – Early Indication</div>
+      <div class="card"><div class="ctitle">🌐 {{ gift_title }}</div>
         <div class="body"><div class="gift-price">{{ gift_nifty }}</div>
-        <div class="gift-diff {{ gift_class }}">{{ gift_diff }}{% if gift_diff != '—' %} Points{% endif %}</div>
+        <div class="gift-diff {{ gift_class }}">{{ gift_diff }}{% if gift_diff != '—' %}{{ gift_unit }}{% endif %}</div>
         <div class="pill {{ gift_signal_class }}">{{ gift_signal }}</div></div></div>
     </div>
 

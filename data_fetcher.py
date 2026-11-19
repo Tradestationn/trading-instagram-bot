@@ -330,8 +330,17 @@ def fetch_live_market_data(demo=False, slot=None):
                 "Gap-down opening likely" if gc <= -30 else "Flat opening expected")
         data["gift_nifty"] = {"price": f"{gp:,.2f}", "change": fmt_signed(gc, 0), "bias": bias}
     else:
-        data["gift_nifty"] = {"price": DASH, "change": DASH, "bias": "Check Gift Nifty before the bell"}
-        data["missing"].append("gift_nifty")
+        # No free source publishes Gift Nifty, so show the US S&P 500 futures instead - a real, automatic pre-market signal
+        fut = _quote(yf, "ES=F")
+        if fut:
+            p = fut["pct"]
+            bias = ("Positive global start likely" if p >= 0.3 else
+                    "Weak global start likely" if p <= -0.3 else "Flat global cues")
+            data["gift_nifty"] = {"title": "US Futures (S&P 500) – Early Indication", "price": f"{fut['close']:,.2f}",
+                                  "change": fmt_pct(p), "unit": "", "bias": bias}
+        else:
+            data["gift_nifty"] = {"price": DASH, "change": DASH, "bias": "Check Gift Nifty before the bell"}
+            data["missing"].append("gift_nifty")
 
     # Plain-English takeaway built from the numbers
     direction = "higher" if nifty["change"] >= 0 else "lower"

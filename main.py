@@ -105,9 +105,14 @@ def _thumb_path(result):
 
 def run(slot, dry_run=False, demo=False):
     if slot == "voicetest":      # builds the narrated Hindi reel only (never posts) - for checking the voice
-        from narrated_reel import build
+        import narrated_reel as N
         os.makedirs("generated", exist_ok=True)
-        build(os.path.join("generated", "voicetest_reel.mp4"), engine="edge")
+        if N.eleven_configured():    # test the ElevenLabs voice once (uses ~400 of your free characters)
+            N.build(os.path.join("generated", "voicetest_elevenlabs.mp4"), engine="eleven")
+            return
+        for name, voice in (("swara_female", "hi-IN-SwaraNeural"), ("madhur_male", "hi-IN-MadhurNeural")):
+            N.VOICE = voice          # free Microsoft voices, so you can compare and choose
+            N.build(os.path.join("generated", f"voicetest_{name}.mp4"), engine="auto")
         return
     now = get_ist_now()
     print(f"[{now.strftime('%Y-%m-%d %H:%M:%S IST')}] slot={slot} demo={demo} dry_run={dry_run}")
@@ -128,12 +133,19 @@ def run(slot, dry_run=False, demo=False):
     print(f"Content: [{content.get('tag')}] {content.get('title')}")
 
     result = None
-    if slot == "reel":       # 8 PM: Hindi narrated lesson (voice + subtitles + music); falls back to the simple reel
+    if slot == "reel":       # 8 PM: Hindi narrated lesson (voice + subtitles + music)
         try:
-            from narrated_reel import render_edu
-            result, hindi_caption = render_edu(content["lesson"]["title"], engine="silent" if demo else "edge")
+            from narrated_reel import QuotaExceeded, eleven_configured, render_edu
+            result, hindi_caption = render_edu(content["lesson"]["title"], engine="silent" if demo else "auto")
             content["caption"] = hindi_caption
+        except QuotaExceeded as e:
+            print(f"\nSKIPPED today's educational reel - ElevenLabs free characters are used up ({e}).\n"
+                  "Nothing was posted. The quota resets next month, or upgrade the plan to continue.")
+            return
         except Exception as e:
+            if eleven_configured():   # ElevenLabs-only mode: a temporary error must not produce a weaker-voice reel
+                print(f"\nSKIPPED - narrated reel failed ({type(e).__name__}: {e}). Nothing was posted.")
+                sys.exit(3)
             print(f"Narrated reel failed ({type(e).__name__}: {e}) - using the simple reel instead")
             result = None
     if result is None:

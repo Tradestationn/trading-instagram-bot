@@ -15,6 +15,7 @@ import render_engine as R
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FPS = 30
+RATE = os.environ.get("TTS_RATE", "-6%")
 VOICE = os.environ.get("TTS_VOICE", "hi-IN-SwaraNeural")   # Hindi: hi-IN-SwaraNeural (female) / hi-IN-MadhurNeural (male)
 SR = 44100
 
@@ -90,9 +91,9 @@ def _tts_edge(text, path):
 
     async def go():
         try:
-            com = edge_tts.Communicate(text, VOICE, rate="-4%", boundary="WordBoundary")
+            com = edge_tts.Communicate(text, VOICE, rate=RATE, boundary="WordBoundary")
         except TypeError:
-            com = edge_tts.Communicate(text, VOICE, rate="-4%")
+            com = edge_tts.Communicate(text, VOICE, rate=RATE)
         with open(path, "wb") as f:
             async for ch in com.stream():
                 if ch["type"] == "audio":
@@ -105,6 +106,67 @@ def _tts_edge(text, path):
     if not words:                         # older/newer API without word events -> estimate
         words = _estimate_words(text, dur)
     return dur, words
+
+
+class QuotaExceeded(Exception):
+    """ElevenLabs free characters used up for this month."""
+
+
+def eleven_configured():
+    return bool(os.environ.get("ELEVENLABS_API_KEY", "").strip() and os.environ.get("ELEVENLABS_VOICE_ID", "").strip())
+
+
+def eleven_remaining():
+    """Characters left this month, or None if it can't be read (e.g. the key has no permission to read usage)."""
+    import requests
+    try:
+        r = requests.get("https://api.elevenlabs.io/v1/user/subscription",
+                         headers={"xi-api-key": os.environ["ELEVENLABS_API_KEY"].strip()}, timeout=30)
+        if r.status_code != 200:
+            return None
+        j = r.json()
+        return int(j["character_limit"]) - int(j["character_count"])
+    except Exception:
+        return None
+
+
+def _tts_eleven(text, path):
+    """ElevenLabs (paid, most human-sounding). Needs ELEVENLABS_API_KEY + ELEVENLABS_VOICE_ID. Gives exact word timings."""
+    import base64
+    import requests
+
+    key, voice = os.environ.get("ELEVENLABS_API_KEY", "").strip(), os.environ.get("ELEVENLABS_VOICE_ID", "").strip()
+    if not key or not voice:
+        raise RuntimeError("ELEVENLABS_API_KEY / ELEVENLABS_VOICE_ID not set")
+    r = requests.post(
+        f"https://api.elevenlabs.io/v1/text-to-speech/{voice}/with-timestamps?output_format=mp3_44100_128",
+        headers={"xi-api-key": key, "Content-Type": "application/json"},
+        json={"text": text, "model_id": os.environ.get("ELEVENLABS_MODEL", "eleven_multilingual_v2"),
+              "voice_settings": {"stability": 0.5, "similarity_boost": 0.85, "style": 0.25, "use_speaker_boost": True}},
+        timeout=120)
+    if r.status_code != 200:
+        low = r.text.lower()
+        if r.status_code == 402 or "quota" in low or ("character" in low and "limit" in low):
+            raise QuotaExceeded(r.text[:200])
+        r.raise_for_status()
+    js = r.json()
+    with open(path, "wb") as f:
+        f.write(base64.b64decode(js["audio_base64"]))
+    dur = _dur(path)
+    al = js.get("alignment") or {}
+    ch, st, en = al.get("characters") or [], al.get("character_start_times_seconds") or [], al.get("character_end_times_seconds") or []
+    words, cur, ws, we = [], "", None, None
+    for c, a, b in zip(ch, st, en):
+        if c.isspace():
+            if cur:
+                words.append({"w": cur, "s": round(ws, 3), "e": round(we, 3)}); cur = ""
+            continue
+        if not cur:
+            ws = a
+        cur += c; we = b
+    if cur:
+        words.append({"w": cur, "s": round(ws, 3), "e": round(we, 3)})
+    return dur, (words or _estimate_words(text, dur))
 
 
 def _tts_flite(text, path):
@@ -134,6 +196,15 @@ def synth(text, idx, outdir, engine):
         path = os.path.join(outdir, f"vo_{idx}.wav")
         d, w = _tts_silent(text, path)
         return path, d, w, "silent (preview only - no voice)"
+    if engine in ("eleven", "auto") and os.environ.get("ELEVENLABS_API_KEY") and os.environ.get("ELEVENLABS_VOICE_ID"):
+        try:
+            path = os.path.join(outdir, f"vo_{idx}.mp3")
+            d, w = _tts_eleven(text, path)
+            return path, d, w, "elevenlabs"
+        except Exception as e:
+            if engine == "eleven" or isinstance(e, QuotaExceeded):
+                raise
+            print(f"ElevenLabs failed ({type(e).__name__}: {e}) - using the free Microsoft voice instead")
     if engine in ("edge", "auto"):
         try:
             path = os.path.join(outdir, f"vo_{idx}.mp3")
@@ -212,7 +283,7 @@ def mix_audio(scene_audio, starts, total, outdir):
         f.append(f"[{i}:a]aresample={SR},aformat=channel_layouts=mono,adelay={ms}|{ms}[v{i}]")
     f.append("".join(f"[v{i}]" for i in range(n)) + f"amix=inputs={n}:normalize=0:duration=longest,apad=whole_dur={total},"
              f"atrim=0:{total},asplit=2[voice][vsc]")
-    f.append(f"[{n}:a]aresample={SR},aformat=channel_layouts=mono,atrim=0:{total},aecho=0.8:0.6:380|620:0.28|0.18,lowpass=f=5200,volume=0.42[mus]")
+    f.append(f"[{n}:a]aresample={SR},aformat=channel_layouts=mono,atrim=0:{total},aecho=0.8:0.6:380|620:0.28|0.18,lowpass=f=5200,volume=0.8[mus]")
     f.append("[mus][vsc]sidechaincompress=threshold=0.02:ratio=9:attack=15:release=450[duck]")
     sf = []
     for j, st in enumerate(starts[1:]):
@@ -286,10 +357,18 @@ def build(out_path, engine="auto", script=ZONE_SCRIPT_HI, lesson=None, frames_at
     return out_path
 
 
-def render_edu(lesson_title, out_dir="generated", engine="edge"):
+def render_edu(lesson_title, out_dir="generated", engine="auto"):
     """8 PM reel: Hindi narrated lesson. Returns (result dict, Hindi caption)."""
     from edu_scripts import SCRIPTS, TAGS
     sc = SCRIPTS[lesson_title]
+    if engine == "auto" and eleven_configured() and os.environ.get("VOICE_POLICY", "eleven_only") == "eleven_only":
+        engine = "eleven"            # ElevenLabs only: never post a weaker voice
+    if engine == "eleven":
+        need = sum(len(x) for x in sc["scenes"])
+        left = eleven_remaining()
+        print(f"ElevenLabs characters left this month: {left if left is not None else 'unknown'} (need {need})")
+        if left is not None and left < need:
+            raise QuotaExceeded(f"only {left} characters left, this reel needs {need}")
     os.makedirs(out_dir, exist_ok=True)
     video = os.path.join(out_dir, "reel_narrated.mp4")
     thumb = os.path.join(out_dir, "reel_thumb.png")
@@ -300,7 +379,7 @@ def render_edu(lesson_title, out_dir="generated", engine="edge"):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--engine", choices=["auto", "edge", "flite", "silent"], default="auto")
+    ap.add_argument("--engine", choices=["auto", "edge", "eleven", "flite", "silent"], default="auto")
     ap.add_argument("--out", default=os.path.join("generated", "narrated_reel.mp4"))
     ap.add_argument("--lang", choices=["hi", "en"], default="hi")
     ap.add_argument("--lesson", default=None, help="title key from edu_scripts.SCRIPTS")
