@@ -217,8 +217,8 @@ def _tts_parler(text, path):
         _PARLER["dtok"] = AutoTokenizer.from_pretrained(_PARLER["model"].config.text_encoder._name_or_path)
     model, tok, dtok = _PARLER["model"], _PARLER["tok"], _PARLER["dtok"]
     spk = os.environ.get("PARLER_SPEAKER", "").strip() or "Divya"         # Hindi: Divya (female) / Rohit (male)
-    desc = (f"{spk}'s voice is warm, clear and expressive, speaking at a natural moderate pace, "
-            "with very clear audio and almost no background noise.")
+    style = os.environ.get("PARLER_STYLE", "").strip() or ("warm, clear and expressive, speaking at a natural moderate pace")
+    desc = f"{spk}'s voice is {style}, with very clear audio and almost no background noise."
     d_in, p_in = dtok(desc, return_tensors="pt"), tok(text, return_tensors="pt")
     t0 = time.time()
     with torch.no_grad():
@@ -400,14 +400,139 @@ def soft_music(path, dur, transpose=0):
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(pcm)
 
 
-def mix_audio(scene_audio, starts, total, outdir):
+# ---------------------------------------------------------------- sound effects (synthesised, free, no files needed)
+def _env(n, atk, dec):
+    import numpy as np
+    t = np.arange(n) / SR
+    return np.minimum(1, t / max(atk, 1e-4)) * np.exp(-t / dec)
+
+
+def _snd(kind, amp=1.0):
+    import numpy as np
+    rng = np.random.default_rng(3)
+    if kind == "pop":
+        n = int(SR * .12); t = np.arange(n) / SR
+        return amp * .55 * np.sin(2 * np.pi * (500 + 1500 * t / .12 * .6) * t) * _env(n, .002, .03)
+    if kind == "tick":
+        n = int(SR * .05); t = np.arange(n) / SR
+        return amp * .35 * (np.sin(2 * np.pi * 2400 * t) + .4 * rng.uniform(-1, 1, n)) * _env(n, .0005, .008)
+    if kind in ("ding", "ding_hi"):
+        f = 1568 if kind == "ding_hi" else 1175
+        n = int(SR * 1.1); t = np.arange(n) / SR
+        w = np.sin(2 * np.pi * f * t) + .4 * np.sin(2 * np.pi * f * 2.76 * t) + .2 * np.sin(2 * np.pi * f * 5.4 * t)
+        return amp * .32 * w * _env(n, .002, .28)
+    if kind == "coin":
+        a, b = _snd("ding_hi", amp * .8), _snd("ding_hi", amp * .8)
+        out = np.zeros(int(SR * 1.3)); out[:len(a)] += a
+        k = int(SR * .07); out[k:k + len(b)] += np.roll(b, 0) * 1.2
+        return out
+    if kind == "thud":
+        n = int(SR * .45); t = np.arange(n) / SR
+        return amp * .9 * np.sin(2 * np.pi * (45 + 90 * np.exp(-t * 18)) * t) * _env(n, .002, .12)
+    if kind == "impact":
+        n = int(SR * 1.2); t = np.arange(n) / SR
+        body = np.sin(2 * np.pi * (38 + 110 * np.exp(-t * 9)) * t) * _env(n, .002, .35)
+        hiss = rng.uniform(-1, 1, n) * _env(n, .001, .12) * .35
+        return amp * (.95 * body + hiss)
+    if kind == "buzz":
+        n = int(SR * .4); t = np.arange(n) / SR
+        return amp * .3 * np.sign(np.sin(2 * np.pi * 140 * t)) * _env(n, .003, .18)
+    if kind == "riser":
+        n = int(SR * 2.2); t = np.arange(n) / SR
+        ph = 2 * np.pi * (250 * t + 420 * t ** 2 / 2.2)
+        return amp * .28 * np.sin(ph) * (t / 2.2) ** 1.5 * np.minimum(1, (2.2 - t) / .05)
+    if kind == "whoosh":
+        n = int(SR * .7); lp = 0.0; x = np.arange(n) / n; out = np.zeros(n)
+        raw = rng.uniform(-1, 1, n)
+        for i in range(n):
+            lp += (.02 + .5 * x[i]) * (raw[i] - lp); out[i] = lp
+        return amp * out * np.sin(np.pi * x) ** 1.6 * 1.1
+    raise ValueError(kind)
+
+
+def sfx_events(script, scenes, meta):
+    """(time_seconds, kind, amp) for every animation beat - mirrors the timing in template_narrated.html."""
+    ev = [(0.05, "impact", .9)]
+    for i in range(len(script["title_words"])):
+        ev.append((0.25 + i * .16, "pop", .35))
+    for s in scenes[1:]:
+        ev.append((s["s"] - .12, "whoosh", .55))
+    S = scenes
+    if meta.get("kind") == "zone" and len(S) >= 5:
+        ev.append((S[2]["s"] + .05, "riser", .5))
+        d2 = S[2]["e"] - S[2]["s"] - .2
+        for ci in meta.get("touches", []):
+            ev.append((S[2]["s"] + (ci + .9 - 8) / 15 * d2 + .1, "ding_hi", .8))
+        ev.append((S[3]["s"] + .1, "ding", .9))
+        for k, dly in enumerate((1.4, 1.75, 2.1)):
+            ev.append((S[3]["s"] + dly, "tick", 1.0))
+        ev.append((S[3]["s"] + 2.4, "coin", .8))
+    else:
+        for sc in S[1:-1]:
+            v, s0, dur = sc.get("viz"), sc["s"], sc["e"] - sc["s"]
+            if not v:
+                continue
+            ty = v["type"]
+            if ty == "rr":
+                ev.append((s0 + .3, "tick", 1)); ev.append((s0 + .6, "thud", .5))
+                if v.get("reward"):
+                    ev.append((s0 + 1.3, "tick", 1)); ev.append((s0 + 2.3, "coin", .9))
+            elif ty == "bars":
+                for i, w in enumerate(v["seq"]):
+                    t0 = s0 + .4 + i * .5 + .15
+                    ev.append((t0, "ding_hi" if w else "thud", .7 if w else .5))
+                ev.append((s0 + .4 + len(v["seq"]) * .5 + .3, "coin", .9))
+            elif ty == "formula":
+                gap = (dur - 1.4) / len(v["lines"])
+                for i in range(len(v["lines"])):
+                    ev.append((s0 + .3 + i * gap + .1, "tick" if i < len(v["lines"]) - 1 else "coin", 1))
+            elif ty == "meter":
+                ev.append((s0 + .5, "riser", .6)); ev.append((s0 + 2.9, "thud", 1)); ev.append((s0 + 2.95, "buzz", .8))
+            elif ty == "losses":
+                ev += [(s0 + .3, "thud", .7), (s0 + .3, "buzz", .6), (s0 + .9, "thud", .7), (s0 + .9, "buzz", .6), (s0 + 1.8, "pop", .6)]
+                for k in range(int(max(0, dur - 2.4))):
+                    ev.append((s0 + 2.0 + k * 1.0, "tick", .45))
+            elif ty == "journal":
+                gap = (dur - 1.2) / len(v["rows"])
+                for i in range(len(v["rows"])):
+                    ev.append((s0 + .3 + i * gap + .05, "tick", 1))
+            elif ty == "checklist":
+                gap = (dur - 1.2) / len(v["items"])
+                for i in range(len(v["items"])):
+                    ev.append((s0 + .3 + i * gap + .35, "ding_hi", .75))
+            elif ty == "brk":
+                at, nn = {"vol": (7, 10), "retest": (9, 12), "trap": (6, 10)}[v["mode"]]
+                t0 = s0 + .3 + (at + .9) / nn * (dur - 1.0)
+                if v["mode"] == "trap":
+                    ev += [(t0, "buzz", .9), (t0, "thud", .8)]
+                else:
+                    ev += [(t0, "ding_hi", .9), (t0 + .12, "ding", .6)]
+    last = S[-1]["s"]
+    ev += [(last + .35, "ding", .8), (last + 1.2, "pop", .7)]
+    return ev
+
+
+def make_sfx_track(path, total, events):
+    import numpy as np
+    out = np.zeros(int(SR * total) + SR)
+    for t, kind, amp in events:
+        if t < 0:
+            continue
+        a = _snd(kind, amp); i = int(t * SR)
+        out[i:i + len(a)] += a[: max(0, len(out) - i)]
+    out = np.tanh(out * 1.2) * .85
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((out * 32000).astype("<i2").tobytes())
+
+
+def mix_audio(scene_audio, starts, total, outdir, sfx=None):
     """voice (delayed per scene) + music ducked under the voice + whoosh at every scene change."""
     music = os.path.join(outdir, "music.wav"); soft_music(music, total)
     wh = os.path.join(outdir, "whoosh.wav"); _whoosh(wh)
     cmd = ["ffmpeg", "-y", "-loglevel", "error"]
     for a in scene_audio:
         cmd += ["-i", a]
-    cmd += ["-i", music, "-i", wh]
+    cmd += ["-i", music, "-i", (sfx or wh)]
     n = len(scene_audio)
     f = []
     for i, st in enumerate(starts):
@@ -417,13 +542,17 @@ def mix_audio(scene_audio, starts, total, outdir):
              f"atrim=0:{total},asplit=2[voice][vsc]")
     f.append(f"[{n}:a]aresample={SR},aformat=channel_layouts=mono,atrim=0:{total},aecho=0.8:0.6:380|620:0.28|0.18,lowpass=f=5200,volume=0.8[mus]")
     f.append("[mus][vsc]sidechaincompress=threshold=0.02:ratio=9:attack=15:release=450[duck]")
-    sf = []
-    for j, st in enumerate(starts[1:]):
-        ms = int(max(0, st - 0.12) * 1000)
-        f.append(f"[{n+1}:a]aresample={SR},aformat=channel_layouts=mono,volume=0.35,adelay={ms}|{ms}[w{j}]")
-        sf.append(f"[w{j}]")
-    f.append("[voice][duck]" + "".join(sf) + f"amix=inputs={2+len(sf)}:normalize=0:duration=first,"
-             f"alimiter=limit=0.95,afade=t=out:st={total-1.2}:d=1.2[out]")
+    if sfx:
+        f.append(f"[{n+1}:a]aresample={SR},aformat=channel_layouts=mono,volume=0.7[fx]")
+        f.append(f"[voice][duck][fx]amix=inputs=3:normalize=0:duration=first,alimiter=limit=0.95,afade=t=out:st={total-1.2}:d=1.2[out]")
+    else:
+        sf = []
+        for j, st in enumerate(starts[1:]):
+            ms = int(max(0, st - 0.12) * 1000)
+            f.append(f"[{n+1}:a]aresample={SR},aformat=channel_layouts=mono,volume=0.35,adelay={ms}|{ms}[w{j}]")
+            sf.append(f"[w{j}]")
+        f.append("[voice][duck]" + "".join(sf) + f"amix=inputs={2+len(sf)}:normalize=0:duration=first,"
+                 f"alimiter=limit=0.95,afade=t=out:st={total-1.2}:d=1.2[out]")
     mixed = os.path.join(outdir, "mix.m4a")
     cmd += ["-filter_complex", ";".join(f), "-map", "[out]", "-c:a", "aac", "-b:a", "192k", mixed]
     subprocess.run(cmd, check=True)
@@ -460,7 +589,9 @@ def build(out_path, engine="auto", script=ZONE_SCRIPT_HI, lesson=None, frames_at
         html = Template(f.read()).render(hero_b64=R.get_hero_b64(), title=lesson["title"], subtitle=lesson["subtitle"], plabel=script.get("plabel", "PRICE ACTION · ILLUSTRATION"),
                                          takeaway=script["takeaway"], cta=script["cta"], foot=script["foot"],
                                          meta_json=json.dumps(meta))
-    audio = mix_audio(files, starts, total, work)
+    sfx_path = os.path.join(work, "sfx.wav")
+    make_sfx_track(sfx_path, total, sfx_events(script, scenes, meta))
+    audio = mix_audio(files, starts, total, work, sfx=sfx_path)
 
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(FPS), "-c:v", "mjpeg", "-i", "-",
            "-i", audio, "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
