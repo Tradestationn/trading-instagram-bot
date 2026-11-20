@@ -123,6 +123,8 @@ jobs:
           GOOGLE_TTS_VOICE: ${{ secrets.GOOGLE_TTS_VOICE }}
           USE_PARLER: ${{ vars.USE_PARLER }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          PARLER_SPEAKER: ${{ vars.PARLER_SPEAKER }}
+          PARLER_STYLE: ${{ vars.PARLER_STYLE }}
         run: |
           python main.py --slot $SLOT
 
