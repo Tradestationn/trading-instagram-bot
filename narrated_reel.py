@@ -146,7 +146,10 @@ def _tts_eleven(text, path):
         timeout=120)
     if r.status_code != 200:
         low = r.text.lower()
-        if r.status_code == 402 or "quota" in low or ("character" in low and "limit" in low):
+        if "paid_plan_required" in low or "library voices" in low:
+            raise RuntimeError("ElevenLabs FREE plan cannot use Voice Library voices through the API "
+                               "(needs a paid plan, or a default/premade voice). " + r.text[:160])
+        if "quota" in low or ("character" in low and "limit" in low):
             raise QuotaExceeded(r.text[:200])
         r.raise_for_status()
     js = r.json()
@@ -169,6 +172,65 @@ def _tts_eleven(text, path):
     return dur, (words or _estimate_words(text, dur))
 
 
+def google_configured():
+    return bool(os.environ.get("GOOGLE_TTS_API_KEY", "").strip())
+
+
+def _tts_google(text, path):
+    """Google Cloud Text-to-Speech, Chirp 3 HD Hindi voice (1M free characters/month; billing must be enabled)."""
+    import base64
+    import requests
+
+    voice = os.environ.get("GOOGLE_TTS_VOICE", "").strip() or "hi-IN-Chirp3-HD-Aoede"   # male: hi-IN-Chirp3-HD-Charon
+    r = requests.post("https://texttospeech.googleapis.com/v1/text:synthesize",
+                      params={"key": os.environ["GOOGLE_TTS_API_KEY"].strip()},
+                      json={"input": {"text": text}, "voice": {"languageCode": "hi-IN", "name": voice},
+                            "audioConfig": {"audioEncoding": "MP3", "sampleRateHertz": 44100}}, timeout=120)
+    if r.status_code != 200:
+        raise RuntimeError(f"Google TTS {r.status_code}: {r.text[:200]}")
+    with open(path, "wb") as f:
+        f.write(base64.b64decode(r.json()["audioContent"]))
+    dur = _dur(path)
+    return dur, _estimate_words(text, dur)
+
+
+_PARLER = {}
+
+
+def parler_enabled():
+    return os.environ.get("USE_PARLER", "").strip() == "1"
+
+
+def _tts_parler(text, path):
+    """AI4Bharat Indic Parler-TTS: free open-source Hindi model, runs on the GitHub runner CPU (slow but costs nothing)."""
+    import time
+    import soundfile as sf
+    import torch
+    from parler_tts import ParlerTTSForConditionalGeneration
+    from transformers import AutoTokenizer
+
+    if "model" not in _PARLER:
+        torch.set_num_threads(os.cpu_count() or 2)
+        name = "ai4bharat/indic-parler-tts"
+        _PARLER["model"] = ParlerTTSForConditionalGeneration.from_pretrained(name).eval()
+        _PARLER["tok"] = AutoTokenizer.from_pretrained(name)
+        _PARLER["dtok"] = AutoTokenizer.from_pretrained(_PARLER["model"].config.text_encoder._name_or_path)
+    model, tok, dtok = _PARLER["model"], _PARLER["tok"], _PARLER["dtok"]
+    spk = os.environ.get("PARLER_SPEAKER", "").strip() or "Divya"         # Hindi: Divya (female) / Rohit (male)
+    desc = (f"{spk}'s voice is warm, clear and expressive, speaking at a natural moderate pace, "
+            "with very clear audio and almost no background noise.")
+    d_in, p_in = dtok(desc, return_tensors="pt"), tok(text, return_tensors="pt")
+    t0 = time.time()
+    with torch.no_grad():
+        gen = model.generate(input_ids=d_in.input_ids, attention_mask=d_in.attention_mask,
+                             prompt_input_ids=p_in.input_ids, prompt_attention_mask=p_in.attention_mask)
+    audio = gen.cpu().numpy().squeeze()
+    sf.write(path, audio, model.config.sampling_rate)
+    dur = _dur(path)
+    print(f"  Parler voice: {dur:.1f}s of audio made in {time.time() - t0:.0f}s")
+    return dur, _estimate_words(text, dur)
+
+
 def _tts_flite(text, path):
     clean = text.replace("'", "").replace(":", " ")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"flite=text='{clean}':voice=awb",
@@ -188,10 +250,62 @@ def _is_hindi(text):
     return any("\u0900" <= ch <= "\u097f" for ch in text)
 
 
+# ---------------------------------------------------------------- your own recorded voice (free, 100% human)
+LESSON_NUMBER = {"THE 1:3 RISK-REWARD FORMULA": 1, "POSITION SIZING 101": 2, "SUPPORT IS A ZONE, NOT A LINE": 3,
+                 "STOP REVENGE TRADING": 4, "BREAKOUT OR TRAP?": 5}
+
+
+def find_own_voice(lesson_title):
+    import glob
+    k = LESSON_NUMBER.get(lesson_title)
+    for base in (os.getcwd(), HERE):
+        for p in sorted(glob.glob(os.path.join(base, f"voice_{k}.*"))):
+            if p.lower().endswith((".mp3", ".m4a", ".wav", ".ogg", ".opus", ".aac", ".mp4", ".amr", ".flac")):
+                return p
+    return None
+
+
+def split_own_voice(path, n, outdir):
+    """One recording with a clear pause between the n parts -> n clean, loudness-matched clips."""
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-i", path, "-af", "silencedetect=noise=-38dB:d=0.5", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    total = _dur(path)
+    sil, start = [], None
+    for line in r.stderr.splitlines():
+        m = re.search(r"silence_start: ([\d.]+)", line)
+        if m:
+            start = float(m.group(1))
+        m = re.search(r"silence_end: ([\d.]+) \| silence_duration: ([\d.]+)", line)
+        if m and start is not None:
+            s, e = start, float(m.group(1))
+            if s > 0.4 and e < total - 0.2:           # skip leading / trailing silence
+                sil.append((s, e, e - s))
+            start = None
+    if len(sil) < n - 1:
+        raise RuntimeError(f"found only {len(sil)} pauses in {os.path.basename(path)}, need {n - 1} "
+                           f"(leave a clear 1.5 second pause between the {n} parts)")
+    cuts = sorted(sorted(sil, key=lambda x: -x[2])[: n - 1])
+    edges = [0.0] + [(s + e) / 2 for s, e, _ in cuts] + [total]
+    clips = []
+    for i in range(n):
+        out = os.path.join(outdir, f"vo_{i}.wav")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{edges[i]:.3f}", "-to", f"{edges[i+1]:.3f}", "-i", path,
+                        "-af", "silenceremove=start_periods=1:start_threshold=-45dB,areverse,"
+                               "silenceremove=start_periods=1:start_threshold=-45dB,areverse,"
+                               "highpass=f=70,loudnorm=I=-16:TP=-1.5:LRA=9",
+                        "-ar", "44100", "-ac", "1", out], check=True)
+        clips.append(out)
+    return clips
+
+
 def synth(text, idx, outdir, engine):
     if engine in ("flite", "auto") and _is_hindi(text) and engine != "edge":
         if engine == "flite":
             raise RuntimeError("The flite voice cannot speak Hindi")
+    if engine == "own":
+        path = os.path.join(outdir, f"vo_{idx}.wav")
+        d = _dur(path)
+        return path, d, _estimate_words(text, d), "your own voice"
     if engine == "silent":
         path = os.path.join(outdir, f"vo_{idx}.wav")
         d, w = _tts_silent(text, path)
@@ -205,6 +319,24 @@ def synth(text, idx, outdir, engine):
             if engine == "eleven" or isinstance(e, QuotaExceeded):
                 raise
             print(f"ElevenLabs failed ({type(e).__name__}: {e}) - using the free Microsoft voice instead")
+    if engine in ("google", "auto") and google_configured():
+        try:
+            path = os.path.join(outdir, f"vo_{idx}.mp3")
+            d, w = _tts_google(text, path)
+            return path, d, w, "google"
+        except Exception as e:
+            if engine == "google":
+                raise
+            print(f"Google voice failed ({type(e).__name__}: {e}) - using the free Microsoft voice instead")
+    if engine == "parler" or (engine == "auto" and parler_enabled()):
+        try:
+            path = os.path.join(outdir, f"vo_{idx}.wav")
+            d, w = _tts_parler(text, path)
+            return path, d, w, "parler"
+        except Exception as e:
+            if engine == "parler":
+                raise
+            print(f"Parler voice failed ({type(e).__name__}: {e}) - using the free Microsoft voice instead")
     if engine in ("edge", "auto"):
         try:
             path = os.path.join(outdir, f"vo_{idx}.mp3")
@@ -304,6 +436,8 @@ def build(out_path, engine="auto", script=ZONE_SCRIPT_HI, lesson=None, frames_at
     outdir = os.path.dirname(os.path.abspath(out_path)); os.makedirs(outdir, exist_ok=True)
     work = os.path.join(outdir, "_narr"); os.makedirs(work, exist_ok=True)
 
+    if engine == "own":
+        split_own_voice(script["voice_file"], len(script["scenes"]), work)
     scenes, words, starts, t, used = [], [], [], 0.0, "flite"
     files = []
     for i, text in enumerate(script["scenes"]):
@@ -360,7 +494,12 @@ def build(out_path, engine="auto", script=ZONE_SCRIPT_HI, lesson=None, frames_at
 def render_edu(lesson_title, out_dir="generated", engine="auto"):
     """8 PM reel: Hindi narrated lesson. Returns (result dict, Hindi caption)."""
     from edu_scripts import SCRIPTS, TAGS
-    sc = SCRIPTS[lesson_title]
+    sc = dict(SCRIPTS[lesson_title])
+    own_file = find_own_voice(lesson_title)
+    if own_file and engine not in ("silent",):
+        sc["voice_file"] = own_file
+        engine = "own"
+        print(f"Using your own recorded voice: {os.path.basename(own_file)}")
     if engine == "auto" and eleven_configured() and os.environ.get("VOICE_POLICY", "eleven_only") == "eleven_only":
         engine = "eleven"            # ElevenLabs only: never post a weaker voice
     if engine == "eleven":
@@ -379,7 +518,7 @@ def render_edu(lesson_title, out_dir="generated", engine="auto"):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--engine", choices=["auto", "edge", "eleven", "flite", "silent"], default="auto")
+    ap.add_argument("--engine", choices=["auto", "edge", "eleven", "google", "parler", "flite", "silent"], default="auto")
     ap.add_argument("--out", default=os.path.join("generated", "narrated_reel.mp4"))
     ap.add_argument("--lang", choices=["hi", "en"], default="hi")
     ap.add_argument("--lesson", default=None, help="title key from edu_scripts.SCRIPTS")

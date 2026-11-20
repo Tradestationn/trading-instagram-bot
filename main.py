@@ -104,9 +104,19 @@ def _thumb_path(result):
 
 
 def run(slot, dry_run=False, demo=False):
+    if slot == "voicetest_parler":   # free open-source Hindi voice test (slow: ~10-25 min). Never posts.
+        import narrated_reel as N
+        os.makedirs("generated", exist_ok=True)
+        N.build(os.path.join("generated", "voicetest_parler.mp4"), engine="parler")
+        return
     if slot == "voicetest":      # builds the narrated Hindi reel only (never posts) - for checking the voice
         import narrated_reel as N
         os.makedirs("generated", exist_ok=True)
+        if N.google_configured():    # Google Chirp 3 HD Hindi - female and male, to compare
+            for name, voice in (("female", "hi-IN-Chirp3-HD-Aoede"), ("male", "hi-IN-Chirp3-HD-Charon")):
+                os.environ["GOOGLE_TTS_VOICE"] = voice
+                N.build(os.path.join("generated", f"voicetest_google_{name}.mp4"), engine="google")
+            return
         if N.eleven_configured():    # test the ElevenLabs voice once (uses ~400 of your free characters)
             N.build(os.path.join("generated", "voicetest_elevenlabs.mp4"), engine="eleven")
             return
@@ -170,7 +180,7 @@ def run(slot, dry_run=False, demo=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--slot", choices=["morning", "quiz", "closing", "reel", "voicetest"], default="morning")
+    parser.add_argument("--slot", choices=["morning", "quiz", "closing", "reel", "voicetest", "voicetest_parler"], default="morning")
     parser.add_argument("--dry-run", action="store_true", help="render only, never post")
     parser.add_argument("--demo", action="store_true", help="use sample numbers (never posts)")
     args = parser.parse_args()
