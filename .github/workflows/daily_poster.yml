@@ -101,6 +101,7 @@ jobs:
         run: |
           pip install "numpy<2" torch==2.4.1 torchaudio==2.4.1 --extra-index-url https://download.pytorch.org/whl/cpu
           pip install soundfile git+https://github.com/huggingface/parler-tts.git
+          pip install "sentencepiece==0.2.0"
           python -c "import torch, torchaudio; print('torch', torch.__version__, 'torchaudio', torchaudio.__version__)"
 
       - name: Install Python Dependencies
