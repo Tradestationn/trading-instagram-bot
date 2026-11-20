@@ -1,0 +1,143 @@
+name: Daily Instagram Trading Poster
+
+concurrency:
+  group: instagram-poster
+  cancel-in-progress: false
+
+on:
+  schedule:
+    # Each slot has a main time + two backups. If GitHub is late or skips one, a backup runs.
+    # A post is made only once per slot per day (see the "already posted" check below).
+    # 09:00 IST Morning Outlook
+    - cron: '30 3 * * *'
+    - cron: '50 3 * * *'
+    - cron: '20 4 * * *'
+    # 12:00 IST Quiz
+    - cron: '30 6 * * *'
+    - cron: '50 6 * * *'
+    - cron: '20 7 * * *'
+    # 16:00 IST Post-Market
+    - cron: '30 10 * * *'
+    - cron: '50 10 * * *'
+    - cron: '20 11 * * *'
+    # 20:00 IST Hindi Education Reel
+    - cron: '30 14 * * *'
+    - cron: '50 14 * * *'
+    - cron: '20 15 * * *'
+
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: 'Choose which content slot to test'
+        required: true
+        default: 'quiz'
+        type: choice
+        options:
+          - morning
+          - quiz
+          - closing
+          - reel
+          - voicetest
+          - voicetest_parler
+
+jobs:
+  post-to-instagram:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Determine slot and today's date (IST)
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "SLOT=${{ github.event.inputs.slot }}" >> $GITHUB_ENV
+          else
+            case "${{ github.event.schedule }}" in
+              "30 3 * * *"|"50 3 * * *"|"20 4 * * *")   echo "SLOT=morning" >> $GITHUB_ENV ;;
+              "30 6 * * *"|"50 6 * * *"|"20 7 * * *")   echo "SLOT=quiz"    >> $GITHUB_ENV ;;
+              "30 10 * * *"|"50 10 * * *"|"20 11 * * *") echo "SLOT=closing" >> $GITHUB_ENV ;;
+              "30 14 * * *"|"50 14 * * *"|"20 15 * * *") echo "SLOT=reel"    >> $GITHUB_ENV ;;
+              *) echo "Unknown schedule"; exit 1 ;;
+            esac
+          fi
+          echo "TODAY=$(TZ=Asia/Kolkata date +%Y-%m-%d)" >> $GITHUB_ENV
+
+      - name: Already posted today?
+        id: done
+        uses: actions/cache/restore@v4
+        with:
+          path: posted.txt
+          key: posted-${{ env.SLOT }}-${{ env.TODAY }}
+
+      - name: Skip notice
+        if: github.event_name != 'workflow_dispatch' && steps.done.outputs.cache-hit == 'true'
+        run: echo "Slot ${{ env.SLOT }} was already posted today - nothing to do."
+
+      - name: Checkout Repository
+        if: github.event_name == 'workflow_dispatch' || steps.done.outputs.cache-hit != 'true'
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        if: github.event_name == 'workflow_dispatch' || steps.done.outputs.cache-hit != 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install System Dependencies & Fonts
+        if: github.event_name == 'workflow_dispatch' || steps.done.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-dejavu-core fonts-liberation fonts-noto-core ffmpeg
+
+      - name: Cache free Hindi voice model
+        if: env.SLOT == 'voicetest_parler' || vars.USE_PARLER == '1'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-indic-parler-tts-v1
+
+      - name: Install free Hindi voice (Indic Parler-TTS)
+        if: env.SLOT == 'voicetest_parler' || vars.USE_PARLER == '1'
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install soundfile git+https://github.com/huggingface/parler-tts.git
+
+      - name: Install Python Dependencies
+        if: github.event_name == 'workflow_dispatch' || steps.done.outputs.cache-hit != 'true'
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          playwright install chromium --with-deps
+
+      - name: Generate & Publish to Instagram
+        if: github.event_name == 'workflow_dispatch' || steps.done.outputs.cache-hit != 'true'
+        env:
+          IG_SESSIONID: ${{ secrets.IG_SESSIONID }}
+          IG_USERNAME: ${{ secrets.IG_USERNAME }}
+          IG_PASSWORD: ${{ secrets.IG_PASSWORD }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
+          GOOGLE_TTS_API_KEY: ${{ secrets.GOOGLE_TTS_API_KEY }}
+          GOOGLE_TTS_VOICE: ${{ secrets.GOOGLE_TTS_VOICE }}
+          USE_PARLER: ${{ vars.USE_PARLER }}
+        run: |
+          python main.py --slot $SLOT
+
+      - name: Remember that this slot is done for today
+        if: github.event_name != 'workflow_dispatch' && steps.done.outputs.cache-hit != 'true'
+        run: echo "${{ env.SLOT }} ${{ env.TODAY }}" > posted.txt
+
+      - name: Save "already posted" marker
+        if: github.event_name != 'workflow_dispatch' && steps.done.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: posted.txt
+          key: posted-${{ env.SLOT }}-${{ env.TODAY }}
+
+      - name: Upload Generated Files as Artifact (Backup)
+        if: always() && hashFiles('generated/**') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: instagram-card-${{ env.SLOT }}
+          path: generated/
+          retention-days: 7
