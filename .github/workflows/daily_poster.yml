@@ -121,6 +121,7 @@ jobs:
           GOOGLE_TTS_API_KEY: ${{ secrets.GOOGLE_TTS_API_KEY }}
           GOOGLE_TTS_VOICE: ${{ secrets.GOOGLE_TTS_VOICE }}
           USE_PARLER: ${{ vars.USE_PARLER }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
           python main.py --slot $SLOT
 
