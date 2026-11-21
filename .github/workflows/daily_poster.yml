@@ -43,6 +43,8 @@ on:
           - reel
           - voicetest
           - voicetest_parler
+          - voicetest_indicf5
+          - reel_indicf5
 
 jobs:
   post-to-instagram:
@@ -53,7 +55,12 @@ jobs:
       - name: Determine slot and today's date (IST)
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "SLOT=${{ github.event.inputs.slot }}" >> $GITHUB_ENV
+            if [ "${{ github.event.inputs.slot }}" = "reel_indicf5" ]; then
+              echo "SLOT=reel" >> $GITHUB_ENV
+              echo "FORCE_VOICE=indicf5" >> $GITHUB_ENV
+            else
+              echo "SLOT=${{ github.event.inputs.slot }}" >> $GITHUB_ENV
+            fi
           else
             case "${{ github.event.schedule }}" in
               "20 3 * * *"|"30 3 * * *"|"50 3 * * *"|"20 4 * * *")   echo "SLOT=morning" >> $GITHUB_ENV ;;
@@ -108,6 +115,22 @@ jobs:
           pip install "sentencepiece==0.2.0"
           python -c "import torch, torchaudio; print('torch', torch.__version__, 'torchaudio', torchaudio.__version__)"
 
+      - name: Cache IndicF5 voice model
+        if: env.SLOT == 'voicetest_indicf5' || env.FORCE_VOICE == 'indicf5' || vars.USE_INDICF5 == '1'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-indicf5-v1
+
+      - name: Install free Hindi voice (IndicF5)
+        if: env.SLOT == 'voicetest_indicf5' || env.FORCE_VOICE == 'indicf5' || vars.USE_INDICF5 == '1'
+        run: |
+          pip install "numpy<2" torch==2.4.1 torchaudio==2.4.1 --extra-index-url https://download.pytorch.org/whl/cpu
+          pip install soundfile huggingface_hub
+          pip install git+https://github.com/ai4bharat/IndicF5.git
+          pip install "numpy<2"
+          python -c "import torch, torchaudio; print('torch', torch.__version__, 'torchaudio', torchaudio.__version__)"
+
       - name: Install Python Dependencies
         if: github.event_name == 'workflow_dispatch' || steps.done.outputs.cache-hit != 'true'
         run: |
@@ -126,6 +149,8 @@ jobs:
           GOOGLE_TTS_API_KEY: ${{ secrets.GOOGLE_TTS_API_KEY }}
           GOOGLE_TTS_VOICE: ${{ secrets.GOOGLE_TTS_VOICE }}
           USE_PARLER: ${{ vars.USE_PARLER }}
+          USE_INDICF5: ${{ vars.USE_INDICF5 }}
+          INDICF5_REF_TEXT: ${{ vars.INDICF5_REF_TEXT }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           PARLER_SPEAKER: ${{ vars.PARLER_SPEAKER }}
           PARLER_STYLE: ${{ vars.PARLER_STYLE }}
