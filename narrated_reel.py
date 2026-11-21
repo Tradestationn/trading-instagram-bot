@@ -252,7 +252,7 @@ def _tts_indicf5(text, path):
 
     if "model" not in _F5:
         torch.set_num_threads(os.cpu_count() or 2)
-        _F5["model"] = AutoModel.from_pretrained("ai4bharat/IndicF5", trust_remote_code=True)
+        _F5["model"] = AutoModel.from_pretrained("ai4bharat/IndicF5", trust_remote_code=True, low_cpu_mem_usage=False)
         ref = os.environ.get("INDICF5_REF_PATH", "").strip()
         _F5["ref"] = ref if ref and os.path.exists(ref) else hf_hub_download("ai4bharat/IndicF5", F5_REF_FILE)
         _F5["ref_text"] = os.environ.get("INDICF5_REF_TEXT", "").strip() or F5_REF_TEXT
