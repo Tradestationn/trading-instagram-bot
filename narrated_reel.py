@@ -231,6 +231,42 @@ def _tts_parler(text, path):
     return dur, _estimate_words(text, dur)
 
 
+_F5 = {}
+# Default reference voice = the sample clip that ships inside the IndicF5 model repo (female, Punjabi accent). Its exact transcript:
+F5_REF_FILE = "prompts/PAN_F_HAPPY_00001.wav"
+F5_REF_TEXT = "ਭਹੰਪੀ ਵਿੱਚ ਸਮਾਰਕਾਂ ਦੇ ਭਵਨ ਨਿਰਮਾਣ ਕਲਾ ਦੇ ਵੇਰਵੇ ਗੁੰਝਲਦਾਰ ਅਤੇ ਹੈਰਾਨ ਕਰਨ ਵਾਲੇ ਹਨ, ਜੋ ਮੈਨੂੰ ਖੁਸ਼ ਕਰਦੇ  ਹਨ।"
+
+
+def indicf5_enabled():
+    return os.environ.get("USE_INDICF5", "").strip() == "1"
+
+
+def _tts_indicf5(text, path):
+    """AI4Bharat IndicF5: free open-source Hindi voice that copies the accent of a short reference clip. CPU, slow, free."""
+    import time
+    import numpy as np
+    import soundfile as sf
+    import torch
+    from huggingface_hub import hf_hub_download
+    from transformers import AutoModel
+
+    if "model" not in _F5:
+        torch.set_num_threads(os.cpu_count() or 2)
+        _F5["model"] = AutoModel.from_pretrained("ai4bharat/IndicF5", trust_remote_code=True)
+        ref = os.environ.get("INDICF5_REF_PATH", "").strip()
+        _F5["ref"] = ref if ref and os.path.exists(ref) else hf_hub_download("ai4bharat/IndicF5", F5_REF_FILE)
+        _F5["ref_text"] = os.environ.get("INDICF5_REF_TEXT", "").strip() or F5_REF_TEXT
+    t0 = time.time()
+    audio = _F5["model"](text, ref_audio_path=_F5["ref"], ref_text=_F5["ref_text"])
+    audio = np.asarray(audio)
+    if audio.dtype == np.int16:
+        audio = audio.astype(np.float32) / 32768.0
+    sf.write(path, audio.astype(np.float32), 24000)
+    dur = _dur(path)
+    print(f"  IndicF5 voice: {dur:.1f}s of audio made in {time.time() - t0:.0f}s")
+    return dur, _estimate_words(text, dur)
+
+
 def _tts_flite(text, path):
     clean = text.replace("'", "").replace(":", " ")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"flite=text='{clean}':voice=awb",
@@ -328,6 +364,15 @@ def synth(text, idx, outdir, engine):
             if engine == "google":
                 raise
             print(f"Google voice failed ({type(e).__name__}: {e}) - using the free Microsoft voice instead")
+    if engine == "indicf5" or (engine == "auto" and indicf5_enabled()):
+        try:
+            path = os.path.join(outdir, f"vo_{idx}.wav")
+            d, w = _tts_indicf5(text, path)
+            return path, d, w, "indicf5"
+        except Exception as e:
+            if engine == "indicf5":
+                raise
+            print(f"IndicF5 voice failed ({type(e).__name__}: {e}) - trying the next voice")
     if engine == "parler" or (engine == "auto" and parler_enabled()):
         try:
             path = os.path.join(outdir, f"vo_{idx}.wav")
@@ -631,7 +676,7 @@ def render_edu(lesson_title, out_dir="generated", engine="auto"):
         sc["voice_file"] = own_file
         engine = "own"
         print(f"Using your own recorded voice: {os.path.basename(own_file)}")
-    if engine == "auto" and eleven_configured() and os.environ.get("VOICE_POLICY", "eleven_only") == "eleven_only":
+    if engine == "auto" and eleven_configured() and not parler_enabled() and not indicf5_enabled() and os.environ.get("VOICE_POLICY", "eleven_only") == "eleven_only":
         engine = "eleven"            # ElevenLabs only: never post a weaker voice
     if engine == "eleven":
         need = sum(len(x) for x in sc["scenes"])
@@ -649,7 +694,7 @@ def render_edu(lesson_title, out_dir="generated", engine="auto"):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--engine", choices=["auto", "edge", "eleven", "google", "parler", "flite", "silent"], default="auto")
+    ap.add_argument("--engine", choices=["auto", "edge", "eleven", "google", "parler", "indicf5", "flite", "silent"], default="auto")
     ap.add_argument("--out", default=os.path.join("generated", "narrated_reel.mp4"))
     ap.add_argument("--lang", choices=["hi", "en"], default="hi")
     ap.add_argument("--lesson", default=None, help="title key from edu_scripts.SCRIPTS")

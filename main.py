@@ -104,6 +104,11 @@ def _thumb_path(result):
 
 
 def run(slot, dry_run=False, demo=False):
+    if slot == "voicetest_indicf5":   # free open-source Hindi voice (IndicF5) test. Never posts.
+        import narrated_reel as N
+        os.makedirs("generated", exist_ok=True)
+        N.build(os.path.join("generated", "voicetest_indicf5.mp4"), engine="indicf5")
+        return
     if slot == "voicetest_parler":   # free open-source Hindi voice test (slow: ~10-25 min). Never posts.
         import narrated_reel as N
         os.makedirs("generated", exist_ok=True)
@@ -160,14 +165,14 @@ def run(slot, dry_run=False, demo=False):
     if slot == "reel":       # 8 PM: Hindi narrated lesson (voice + subtitles + music)
         try:
             from narrated_reel import QuotaExceeded, eleven_configured, render_edu
-            result, hindi_caption = render_edu(content["lesson"]["title"], engine="silent" if demo else "auto")
+            result, hindi_caption = render_edu(content["lesson"]["title"], engine=os.environ.get("FORCE_VOICE", "").strip() or ("silent" if demo else "auto"))
             content["caption"] = hindi_caption
         except QuotaExceeded as e:
             print(f"\nSKIPPED today's educational reel - ElevenLabs free characters are used up ({e}).\n"
                   "Nothing was posted. The quota resets next month, or upgrade the plan to continue.")
             return
         except Exception as e:
-            if eleven_configured():   # ElevenLabs-only mode: a temporary error must not produce a weaker-voice reel
+            if eleven_configured() or os.environ.get("FORCE_VOICE"):   # ElevenLabs-only mode / forced voice test: a temporary error must not produce a weaker-voice reel
                 print(f"\nSKIPPED - narrated reel failed ({type(e).__name__}: {e}). Nothing was posted.")
                 sys.exit(3)
             print(f"Narrated reel failed ({type(e).__name__}: {e}) - using the simple reel instead")
@@ -194,7 +199,7 @@ def run(slot, dry_run=False, demo=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--slot", choices=["morning", "quiz", "closing", "reel", "voicetest", "voicetest_parler"], default="morning")
+    parser.add_argument("--slot", choices=["morning", "quiz", "closing", "reel", "voicetest", "voicetest_parler", "voicetest_indicf5"], default="morning")
     parser.add_argument("--dry-run", action="store_true", help="render only, never post")
     parser.add_argument("--demo", action="store_true", help="use sample numbers (never posts)")
     args = parser.parse_args()
