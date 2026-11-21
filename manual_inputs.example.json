@@ -3,5 +3,20 @@
   "gift_nifty_price": 25120.5,
   "gift_nifty_change": 75,
   "fii": 2412,
-  "dii": 1873
+  "dii": 1873,
+  "_optional_stocks": [
+    {
+      "name": "RELIANCE",
+      "why": "Q2 results today after market",
+      "tag": "RESULT",
+      "tone": "up"
+    }
+  ],
+  "_optional_news": [
+    {
+      "title": "RBI keeps repo rate unchanged",
+      "note": "Positive for banks",
+      "tone": "up"
+    }
+  ]
 }

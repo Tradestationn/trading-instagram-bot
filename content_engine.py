@@ -7,7 +7,7 @@ Quiz and lesson banks rotate by calendar day (deterministic: the 12:00 quiz capt
 quiz graphic always match, and nothing repeats until the whole bank has been used).
 """
 
-from market_calendar import get_ist_now, is_market_open_today
+from market_calendar import closed_kind, get_ist_now, is_market_open_today
 
 DISCLAIMER = "Educational purposes only. Not SEBI-registered investment advice."
 MAX_CAPTION = 2200  # Instagram's hard limit
@@ -154,6 +154,12 @@ def get_slot_content(slot_name, data):
             cues = data.get("global_cues") or []
             if cues:
                 lines.append("🌍 Global cues: " + ", ".join(f"{c['name'].rstrip(':')} {c['val']}" for c in cues))
+            ws_ = data.get("watch_sectors") or []
+            if ws_:
+                lines.append("🎯 Sectors to watch: " + ", ".join(f"{x['name'].title()} ({x['why'].split(' ', 2)[0].lower()})" for x in ws_))
+            wk_ = data.get("watch_stocks") or []
+            if wk_:
+                lines.append("🔍 Stocks to watch: " + ", ".join(x["name"] for x in wk_))
             lines += ["", f"🟢 Bullish above {nl['r1']}   🔴 Bearish below {nl['s1']}", "",
                       "Levels are classical pivot points from the previous session.",
                       "💡 Avoid impulsive 9:15 trades. Let the first 15-minute range form.",
@@ -173,6 +179,34 @@ def get_slot_content(slot_name, data):
                            {"header": "Review Your Journal", "detail": "What worked, what didn't, last week?"},
                            {"header": "Mark Key Levels", "detail": "Update weekly support/resistance zones."},
                            {"header": "Plan the Week", "detail": "List events: results, RBI, global data."}])
+            if data.get("weekend_ok"):
+                kind = closed_kind(now) or "sun"
+                wk = data.get("weekly") or {}
+                nl = data["nifty_levels"]
+                head = {"sat": f"📅 WEEK IN REVIEW | {date_str}", "sun": f"🗓️ WEEK AHEAD | {date_str}",
+                        "hol": f"🎉 MARKET HOLIDAY ({reason.replace('Holiday: ', '')}) | {date_str}"}[kind]
+                L = [head, "", "NSE & BSE are closed today."]
+                ix = wk.get("index") or {}
+                if kind != "hol" and ix.get("nifty") is not None:
+                    L.append(f"📊 Nifty 50 {ix['nifty']:+.2f}% this week · Bank Nifty {ix['banknifty']:+.2f}% · Sensex {ix['sensex']:+.2f}%")
+                secs = wk.get("sectors") or []
+                if secs:
+                    L.append(f"🔥 Best sectors: {', '.join(x['name'].replace('Nifty ', '') + ' ' + x['pct'] for x in secs[:2])}")
+                    L.append(f"🧊 Weakest: {', '.join(x['name'].replace('Nifty ', '') + ' ' + x['pct'] for x in secs[::-1][:2])}")
+                if kind == "sat" and wk.get("gainers"):
+                    L.append("🏆 Top weekly gainers: " + ", ".join(f"{x['name']} {x['pct']}" for x in wk["gainers"][:3]))
+                if kind != "sat":
+                    L.append(f"🔭 Nifty levels for the next session: support {nl['s1']} / {nl['s2']}, resistance {nl['r1']} / {nl['r2']}")
+                cm = data.get("commodities")
+                if cm:
+                    L.append("🪙 Commodities: " + " · ".join(f"{c['name'].title()} {c['pct']:+.1f}%" for c in cm))
+                L += ["", {"sat": "Review your journal and what worked this week.", "sun": "Plan your risk and key levels before Monday.",
+                           "hol": "Use the break to review your trades and plan the next session."}[kind],
+                      "📌 Save this post!"]
+                out["mode"] = "weekend_reel"
+                out["reason"] = reason
+                out["caption"] = _finish("\n".join(L), hashtags)
+                return out
             out["caption"] = _finish(
                 f"☕ MARKET CLOSED ({reason}) | {date_str}\n\nUse the downtime to do what most retail traders skip: "
                 "review your journal, redraw weekly levels, and plan your risk before Monday.\n\n📌 Save this checklist.",
@@ -216,6 +250,12 @@ def get_slot_content(slot_name, data):
             if fd["fii"] != "—":
                 lines.append(f"💰 FII {fd['fii']}  |  DII {fd['dii']}")
             nl = data["nifty_levels"]
+            cm = data.get("commodities")
+            if cm:
+                lines.append("🪙 Commodities: " + " · ".join(f"{c['name'].title()} {c['pct']:+.1f}%" for c in cm))
+            ath = data.get("ath")
+            if ath and ath["hit"]:
+                lines.append("🚀 All-time high today: " + ", ".join(r["name"] for r in ath["hit"]))
             lines += ["", f"👀 Tomorrow: Nifty support {nl['s1']} / {nl['s2']}, resistance {nl['r1']} / {nl['r2']}.", "",
                       "💬 Green 🟢 or red 🔴 day for you? Tell us below 👇"]
             out["bullet_points"] = [

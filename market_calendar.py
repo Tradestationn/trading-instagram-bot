@@ -38,6 +38,20 @@ def get_ist_now():
     return datetime.now(IST)
 
 
+def closed_kind(now=None):
+    """'sat' | 'sun' | 'hol' on a closed day, None on a trading day.  Env FORCE_CLOSED=sat|sun|hol is for testing only."""
+    import os
+    forced = os.environ.get("FORCE_CLOSED", "").strip().lower()
+    if forced in ("sat", "sun", "hol"):
+        return forced
+    now = now or get_ist_now()
+    if now.weekday() == 5:
+        return "sat"
+    if now.weekday() == 6:
+        return "sun"
+    return "hol" if now.strftime("%Y-%m-%d") in NSE_HOLIDAYS else None
+
+
 def is_market_open_today(now=None):
     """
     Returns (is_open: bool, reason: str).
@@ -45,6 +59,10 @@ def is_market_open_today(now=None):
     (Muhurat trading on Diwali falls on a Sunday in 2026 and is treated as closed.)
     """
     now = now or get_ist_now()
+    import os
+    forced = os.environ.get("FORCE_CLOSED", "").strip().lower()
+    if forced in ("sat", "sun", "hol"):
+        return False, {"sat": "Weekend", "sun": "Weekend", "hol": "Holiday: Test Holiday"}[forced]
 
     # 0 = Monday ... 5 = Saturday, 6 = Sunday
     if now.weekday() >= 5:

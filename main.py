@@ -132,9 +132,19 @@ def run(slot, dry_run=False, demo=False):
 
     # Only the two market-data slots need live numbers, and only on trading days
     needs_data = slot in ("morning", "closing") and is_open
+    closed_reel = slot == "morning" and not is_open     # weekend / holiday: animated Week-in-Review / Week-Ahead reel
     try:
-        data = fetch_live_market_data(demo=demo, slot=slot if needs_data else None) if (needs_data or demo) \
-            else fetch_live_market_data(demo=True)
+        if closed_reel:
+            try:
+                data = fetch_live_market_data(demo=demo, slot="weekend")
+                data["weekend_ok"] = True
+            except DataUnavailable as e:
+                print(f"  Closed-day reel data unavailable ({e}) - using the simple checklist card instead.")
+                data = fetch_live_market_data(demo=True)
+                data["weekend_ok"] = False
+        else:
+            data = fetch_live_market_data(demo=demo, slot=slot if needs_data else None) if (needs_data or demo) \
+                else fetch_live_market_data(demo=True)
     except DataUnavailable as e:
         print(f"\nABORTED - market data unavailable: {e}\nNothing was posted.")
         sys.exit(2)

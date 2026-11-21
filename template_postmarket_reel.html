@@ -3,36 +3,54 @@
 <style>
 {{ css }}
 body { height: 1920px; } .page { height: 1920px; }
-.hero { height: 400px; }
+.hero { height: 330px; }
 .topbar { top: 34px; }
-.hero .chart { right: 10px; bottom: 0; } .hero .chart svg { width: 470px; height: auto; }
-.banner { position: relative; z-index: 4; margin: -40px 24px 0; text-align: center; }
-.banner .ribbon { display: block; font-size: 68px; white-space: nowrap; padding: 6px 70px 6px 50px; line-height: 1.1;
+.hero .chart { right: 10px; bottom: 0; } .hero .chart svg { width: 400px; height: auto; }
+.banner { position: relative; z-index: 4; margin: -34px 24px 14px; text-align: center; }
+.banner .ribbon { display: block; font-size: 60px; white-space: nowrap; padding: 6px 70px 6px 50px; line-height: 1.1;
                   clip-path: polygon(0 0, 100% 0, calc(100% - 34px) 100%, 34px 100%); }
-.sub { text-align: left; margin: 10px 0 0 70px; position: relative; z-index: 5; }
-.sub .ribbon { font-size: 34px; padding: 4px 44px 4px 24px; }
-
-.content { position: relative; z-index: 3; padding: 0 28px; height: 1260px; margin-top: -14px; display: flex; flex-direction: column; gap: 16px; }
-.content > .card, .content > .row { flex: 1 1 0; margin-top: 0; }
-.content > .row { display: flex; gap: 14px; }
-.card { display: flex; flex-direction: column; padding: 16px 22px; }
+.content { position: relative; z-index: 3; padding: 0 28px; height: 1600px; display: flex; flex-direction: column; gap: 16px; }
+.row { display: flex; gap: 14px; margin-top: 0; }
+.row > .card { flex: 1; min-width: 0; }
+.card { display: flex; flex-direction: column; padding: 14px 22px; }
 .card .body { margin: auto 0; }
-.ctitle { font-size: 26px; }
+.ctitle { font-size: 27px; }
 .hid { visibility: hidden; }
-.stat { display: flex; align-items: baseline; font-size: 36px; font-weight: 900; padding: 5px 0; }
-.stat .n { width: 270px; } .stat .col { width: 24px; } .stat .v { width: 250px; } .stat .c { margin-left: auto; font-size: 31px; }
-.lv { display: flex; gap: 14px; }
-.lv > div { flex: 1; border-radius: 12px; text-align: center; padding: 10px 4px 12px; }
-.lv .sup { background: rgba(25,224,106,.12); border: 2px solid var(--green); }
-.lv .res { background: rgba(255,65,65,.12); border: 2px solid var(--red); }
-.lv h4 { font-size: 26px; font-weight: 900; font-style: italic; } .lv .sup h4 { color: var(--green); } .lv .res h4 { color: var(--red); }
-.lv p { font-size: 31px; font-weight: 900; }
-.li { display: flex; justify-content: space-between; font-size: 29px; font-weight: 800; padding: 7px 0; }
-.li .c { font-weight: 900; }
-.dot { display: inline-block; width: 13px; height: 13px; border-radius: 50%; margin-right: 12px; }
-.fiidii { display: flex; justify-content: space-around; font-weight: 900; font-size: 33px; text-align: center; }
-.fiidii small { display: block; font-size: 24px; color: var(--muted); letter-spacing: 1px; }
-.take { font-size: 30px; font-weight: 900; line-height: 1.3; }
+.cta { flex: 0 0 74px; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 900; font-style: italic; color: #0a0a0a;
+  background: linear-gradient(90deg, var(--gold), var(--gold2)); border-radius: 16px; box-shadow: 0 0 20px rgba(255,194,26,.45); }
+.empty { font-size: 24px; font-weight: 800; color: var(--muted); text-align: center; padding: 16px 0; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.tile { border: 2px solid rgba(255,194,26,.5); border-radius: 16px; padding: 10px 14px; background: rgba(255,194,26,.05); }
+.tl { font-size: 20px; font-weight: 800; color: var(--muted); letter-spacing: 1px; }
+.tv { font-size: 38px; font-weight: 900; } .tc { font-size: 24px; font-weight: 900; }
+.spark { width: 100%; height: 46px; display: block; margin-top: 4px; }
+.heat { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ht { border-radius: 12px; padding: 14px 12px; display: flex; justify-content: space-between; align-items: center; font-weight: 900; font-size: 21px; white-space: nowrap; color: #fff; }
+.ht b { font-size: 23px; font-weight: 900; }
+.gl { font-size: 22px; font-weight: 900; letter-spacing: 1px; margin-bottom: 2px; }
+.gb { margin: 4px 0 8px; } .gr { display: flex; justify-content: space-between; font-size: 27px; font-weight: 900; }
+.bar { height: 14px; border-radius: 6px; background: rgba(255,255,255,.09); overflow: hidden; } .bar i { display: block; height: 100%; border-radius: 6px; }
+.rng { position: relative; height: 96px; margin: 10px 8px 4px; }
+.rbar { position: absolute; top: 46px; left: 0; right: 0; height: 18px; border-radius: 9px; background: linear-gradient(90deg, #FF4141, #FFC21A, #19E06A); }
+.rmark { position: absolute; top: 28px; width: 7px; height: 54px; margin-left: -3px; background: #fff; border-radius: 4px; box-shadow: 0 0 10px #fff; }
+.rlab { position: absolute; top: -2px; transform: translateX(-50%); font-size: 25px; font-weight: 900; background: #fff; color: #111; padding: 2px 10px; border-radius: 8px; white-space: nowrap; }
+.rl { display: flex; justify-content: space-between; font-size: 23px; font-weight: 900; margin: 6px 0 10px; }
+.pill { display: inline-block; font-size: 23px; font-weight: 900; padding: 6px 16px; border-radius: 12px; border: 2px solid var(--gold); color: var(--gold); background: rgba(255,194,26,.12); }
+.pill.up { border-color: var(--green); background: rgba(25,224,106,.12); } .pill.dn { border-color: var(--red); background: rgba(255,65,65,.12); }
+.cm { gap: 6px; } .cm .sym { font-size: 21px; flex: 1; white-space: nowrap; } .cv { font-size: 21px; font-weight: 900; white-space: nowrap; } .cv small { font-size: 15px; color: var(--muted); margin-left: 4px; font-weight: 700; }
+.cc { font-size: 19px; font-weight: 900; min-width: 96px; text-align: right; }
+.ah { font-size: 26px; font-weight: 900; color: var(--gold); margin-bottom: 6px; }
+.ar { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,.1); }
+.ar:last-of-type { border: 0; } .ar .sym { font-size: 28px; font-weight: 900; }
+.tg { font-size: 18px; font-weight: 900; padding: 3px 10px; border-radius: 9px; border: 2px solid var(--muted); color: var(--muted); }
+.tg.up { color: var(--green); border-color: var(--green); }
+.bb { display: flex; height: 70px; border-radius: 35px; overflow: hidden; margin: 14px 0 14px; font-weight: 900; font-size: 32px; }
+.ba { background: var(--green); color: #04170b; display: flex; align-items: center; padding-left: 18px; }
+.bd { background: var(--red); flex: 1; display: flex; align-items: center; justify-content: flex-end; padding-right: 18px; }
+.bl { display: flex; justify-content: space-between; font-size: 21px; white-space: nowrap; font-weight: 800; color: var(--muted); }
+.tl2 { display: flex; justify-content: space-between; font-size: 32px; font-weight: 900; padding: 6px 0; } .tl2 b { color: #fff; }
+.tip { margin-top: 8px; border: 2px solid var(--gold); border-radius: 14px; padding: 10px 16px; font-size: 24px; font-weight: 800; line-height: 1.3; background: rgba(255,194,26,.07); }
+.tip.up { border-color: var(--green); } .tip.dn { border-color: var(--red); }
 .footer { height: 100px; font-size: 25px; }
 </style></head>
 <body><div class="page">
@@ -48,41 +66,60 @@ body { height: 1920px; } .page { height: 1920px; }
     <div class="chart">{{ arrow_svg|safe }}</div>
   </div>
   <div class="banner"><span class="ribbon">POST MARKET REPORT</span></div>
-  <div class="sub"><span class="ribbon">📊 MARKET CLOSING</span></div>
 
   <div class="content">
-    <div class="card {% if stage < 1 %}hid{% endif %}" style="flex: 1.25 1 0; padding-top: 24px;">
-      <div class="body">{% for r in closing_rows %}
-        <div class="stat"><span class="n">{{ r.label }}</span><span class="col">:</span><span class="v">{{ r.price }}</span><span class="c {{ r.cls }}">{{ r.arrow }} {{ r.chg }}</span></div>{% endfor %}</div>
+    <div class="card big {% if stage < 1 %}hid{% endif %}" style="flex: 235 1 0;">
+      <div class="ctitle">📊 Market Scoreboard</div>
+      <div class="body"><div class="tiles">{% for t in tiles %}
+        <div class="tile"><div class="tl">{{ t.label }}</div><div class="tv">{{ t.price }}</div><div class="tc {{ t.cls }}">{{ t.chg }}</div>
+          {% if t.spark %}<svg viewBox="0 0 200 50" preserveAspectRatio="none" class="spark"><polyline fill="none" stroke="{{ t.color }}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" points="{{ t.spark }}"/></svg>{% endif %}</div>{% endfor %}</div></div>
     </div>
 
-    <div class="card {% if stage < 1 %}hid{% endif %}" style="flex: .85 1 0;">
-      <div class="ctitle" style="text-align:center;">🎯 Nifty Support &amp; Resistance</div>
-      <div class="body"><div class="lv">
-        <div class="sup"><h4>SUPPORT</h4><p>{{ nifty_s1 }} | {{ nifty_s2 }} | {{ nifty_s3 }}</p></div>
-        <div class="res"><h4>RESISTANCE</h4><p>{{ nifty_r1 }} | {{ nifty_r2 }} | {{ nifty_r3 }}</p></div></div></div>
+    <div class="row" style="flex: 480 1 0;">
+      <div class="card big {% if stage < 2 %}hid{% endif %}">
+        <div class="ctitle">🔥 Sector Heat Map</div>
+        <div class="body">{% if heat %}<div class="heat">{% for h in heat %}
+          <div class="ht" style="background:{{ h.bg }}"><span>{{ h.name }}</span><b>{{ h.pct }}</b></div>{% endfor %}</div>{% else %}<div class="empty">Sector data unavailable</div>{% endif %}</div>
+      </div>
+      <div class="card big {% if stage < 3 %}hid{% endif %}">
+        <div class="ctitle">🏆 Gainers · Losers</div>
+        <div class="body">
+          <div class="gl up">GAINERS</div>{% for r in gain_bars %}
+          <div class="gb"><div class="gr"><span>{{ r.name }}</span><span class="up">{{ r.pct }}</span></div><div class="bar"><i style="width:{{ r.w }}%;background:var(--green)"></i></div></div>{% endfor %}
+          <div class="gl dn" style="margin-top:12px">LOSERS</div>{% for r in lose_bars %}
+          <div class="gb"><div class="gr"><span>{{ r.name }}</span><span class="dn">{{ r.pct }}</span></div><div class="bar"><i style="width:{{ r.w }}%;background:var(--red)"></i></div></div>{% endfor %}
+        </div>
+      </div>
     </div>
 
-    <div class="row {% if stage < 2 %}hid{% endif %}">
-      <div class="card g"><div class="ctitle">▲ Top Performers</div><div class="body">
-        {% for r in top_rows %}<div class="li"><span><span class="dot" style="background:var(--green)"></span>{{ r.name }}</span><span class="c {{ r.cls }}">{{ r.chg }}</span></div>{% endfor %}</div></div>
-      <div class="card r"><div class="ctitle">▼ Weak Sectors</div><div class="body">
-        {% for r in weak_rows %}<div class="li"><span><span class="dot" style="background:var(--red)"></span>{{ r.name }}</span><span class="c {{ r.cls }}">{{ r.chg }}</span></div>{% endfor %}</div></div>
+    <div class="row" style="flex: 340 1 0;">
+      <div class="card big {% if stage < 4 %}hid{% endif %}">
+        <div class="ctitle">🪙 Commodities</div>
+        <div class="body">{% if comm %}
+          {% for c in comm %}<div class="ar cm"><span class="sym">{{ c.icon }} {{ c.name }}</span><span class="cv">{{ c.price }}<small>{{ c.unit }}</small></span><span class="cc {{ c.cls }}">{{ c.chg }}</span></div>{% endfor %}
+          <div class="bl" style="margin-top:6px"><span>International futures (USD)</span><span>vs previous close</span></div>
+          {% else %}<div class="empty">Commodity data unavailable</div>{% endif %}</div>
+      </div>
+      <div class="card big {% if stage < 5 %}hid{% endif %}">
+        <div class="ctitle">🚀 All-Time High Stocks</div>
+        <div class="body">{% if ath %}
+          <div class="ah">{{ ath.head }}</div>
+          {% for r in ath.rows %}<div class="ar"><span class="sym">{{ r.name }}</span><span class="tg {{ r.cls }}">{{ r.tag }}</span></div>{% endfor %}
+          {% if not ath.rows %}<div class="empty">No Nifty-50 stock near its all-time high</div>{% endif %}
+          <div class="bl" style="margin-top:6px"><span>Nifty-50 only</span><span>{{ ath.n_near }} within 2% of high</span></div>
+          {% else %}<div class="empty">All-time-high data unavailable</div>{% endif %}</div>
+      </div>
     </div>
 
-    <div class="row {% if stage < 3 %}hid{% endif %}">
-      <div class="card"><div class="ctitle">🏆 Top Nifty 50 Gainers</div><div class="body">
-        {% for r in gain_rows %}<div class="li"><span><span class="dot" style="background:var(--green)"></span>{{ r.name }}</span><span class="c {{ r.cls }}">{{ r.chg }}</span></div>{% endfor %}</div></div>
-      <div class="card r"><div class="ctitle">📉 Top Nifty 50 Losers</div><div class="body">
-        {% for r in lose_rows %}<div class="li"><span><span class="dot" style="background:var(--red)"></span>{{ r.name }}</span><span class="c {{ r.cls }}">{{ r.chg }}</span></div>{% endfor %}</div></div>
+    <div class="card big {% if stage < 6 %}hid{% endif %}" style="flex: 270 1 0;">
+      <div class="ctitle">🔭 Tomorrow's Levels · Nifty</div>
+      <div class="body">
+        <div class="tl2"><span class="up">Support</span><b>{{ nifty_s1 }} · {{ nifty_s2 }}</b></div>
+        <div class="tl2"><span class="dn">Resistance</span><b>{{ nifty_r1 }} · {{ nifty_r2 }}</b></div>
+        <div class="tip {{ tomorrow_cls }}">{{ tomorrow_text }}</div>
+      </div>
     </div>
-
-    <div class="row {% if stage < 4 %}hid{% endif %}" style="flex: .9 1 0;">
-      <div class="card"><div class="ctitle">💰 FII – DII Activity</div><div class="body">
-        <div class="fiidii"><div><small>FII</small><span class="{{ fii_cls }}">{{ fii_val }}</span></div><div><small>DII</small><span class="{{ dii_cls }}">{{ dii_val }}</span></div></div>
-        <div style="text-align:center; margin-top:8px; font-size:25px; font-weight:800; color:var(--muted);">Net: <b style="color:#fff">{{ fii_net }}</b></div></div></div>
-      <div class="card"><div class="ctitle">🌐 Market Takeaway</div><div class="body"><div class="take">{{ market_takeaway }}</div></div></div>
-    </div>
+    <div class="cta {% if stage < 6 %}hid{% endif %}">💾 Save this for tomorrow's open 🎯</div>
   </div>
 
   <div class="footer"><span>📊 Follow <em>@tradestationn</em> for daily market updates</span><span>Trade with Discipline 🎯</span></div>

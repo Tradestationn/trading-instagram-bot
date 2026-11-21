@@ -105,11 +105,81 @@ def _flow_txt(v):
     return "dn" if v.startswith("-") else "up"
 
 
+
+def _gauge(g):
+    """Opening-mood gauge: 5 coloured arc segments + needle rotation (-90 = far left/gap-down, +90 = far right/gap-up)."""
+    import math
+
+    gdn = g.get("change") != DASH
+    if "mood" in g:
+        score = float(g["mood"])
+    elif gdn:
+        try:
+            val = float(str(g["change"]).replace("%", "").replace("+", "").replace(",", "").split()[0])
+        except ValueError:
+            val = 0.0
+        score = max(-1.0, min(1.0, val / (1.5 if "%" in str(g["change"]) else 120.0)))
+    else:
+        score = 0.0
+    cx, cy, R = 150, 150, 112
+    cols = ["#FF4141", "#FF8A3D", "#FFC21A", "#9BE15D", "#19E06A"]
+    segs = []
+    for i, c in enumerate(cols):
+        a0, a1 = math.radians(180 - 36 * i - 1.2), math.radians(180 - 36 * (i + 1) + 1.2)
+        x0, y0, x1, y1 = cx + R * math.cos(a0), cy - R * math.sin(a0), cx + R * math.cos(a1), cy - R * math.sin(a1)
+        segs.append({"d": f"M {x0:.1f} {y0:.1f} A {R} {R} 0 0 1 {x1:.1f} {y1:.1f}", "c": c})
+    cls = "up" if score > 0.15 else "dn" if score < -0.15 else "flat"
+    return {"segs": segs, "rot": round(score * 90, 1), "cls": cls}
+
+
+def _spark(series, w=200, h=50, pad=5):
+    """Series of closes -> SVG polyline points string ('' if not enough data)."""
+    if not series or len(series) < 3:
+        return ""
+    lo, hi = min(series), max(series)
+    span = (hi - lo) or 1.0
+    n = len(series) - 1
+    return " ".join(f"{i / n * w:.1f},{h - pad - (v - lo) / span * (h - 2 * pad):.1f}" for i, v in enumerate(series))
+
+
+def _tiles(data, with_spark=False):
+    ser = data.get("index_series", {}) if with_spark else {}
+    out = []
+    for label, key, sk in (("NIFTY 50", "nifty", "nifty"), ("BANK NIFTY", "banknifty", "banknifty"), ("SENSEX", "sensex", "sensex")):
+        q = data[key]
+        cls = chg_class(q["pct"])
+        out.append({"label": label, "price": q["price"], "chg": arrow(q["pct"]), "cls": cls,
+                    "spark": _spark(ser.get(sk)), "color": "#FF4141" if cls == "dn" else "#19E06A"})
+    return out
+
+
+def _heat_bg(v):
+    """Sector tile colour: green for up, red for down, stronger with bigger moves (+-2% = full colour)."""
+    a = min(1.0, abs(v) / 2.0)
+    base = (25, 224, 106) if v >= 0 else (255, 65, 65)
+    dark = (10, 40, 22) if v >= 0 else (50, 14, 14)
+    mix = [int(dark[i] + (base[i] - dark[i]) * (0.35 + 0.65 * a)) for i in range(3)]
+    return f"rgb({mix[0]},{mix[1]},{mix[2]})"
+
+
+def _bars(rows):
+    vals = []
+    for r in rows:
+        try:
+            vals.append(abs(float(str(r["pct"]).replace("%", "").replace("+", ""))))
+        except ValueError:
+            vals.append(0.0)
+    m = max(vals + [0.01])
+    return [{"name": r["name"], "pct": r["pct"], "w": round(max(8, v / m * 100))} for r, v in zip(rows, vals)]
+
+
+
 def _vars_morning(data):
     d, n, s, v, g, f = (data["date"], data["nifty"], data["sensex"], data["vix"],
                         data["gift_nifty"], data["fii_dii"])
     nl, bl, plan = data["nifty_levels"], data["banknifty_levels"], data["trading_plan"]
     gdn = g["change"] != DASH
+    gauge = _gauge(g)
     sig_cls = ("bull" if chg_class(g["change"]) == "up" else "bear") if gdn else ""
     return {
         "day": d["day"], "month_year": d["month_year"], "weekday": d["weekday"],
@@ -119,6 +189,7 @@ def _vars_morning(data):
             {"label": "INDIA VIX", "price": v["price"], "chg": arrow(v["pct"]), "cls": chg_class(v["pct"])},
         ],
         "gift_title": g.get("title", "Gift Nifty – Early Indication"), "gift_unit": g.get("unit", " Points"),
+        "gauge": gauge, "gift_sub": g.get("sub", ""),
         "gift_nifty": g["price"], "gift_diff": g["change"], "gift_class": chg_class(g["change"]),
         "gift_signal": g.get("bias", "Check Gift Nifty before the bell"), "gift_signal_class": sig_cls,
         "cues": data.get("global_cues", []),
@@ -127,6 +198,10 @@ def _vars_morning(data):
         **{f"nifty_{k}": nl[k] for k in ("s1", "s2", "s3", "r1", "r2", "r3")},
         **{f"bnk_{k}": bl[k] for k in ("s1", "s2", "r1", "r2")},
         "bear_plan": plan["bearish"], "bull_plan": plan["bullish"],
+        "tiles": _tiles(data), "mood_text": (g.get("bias") if g.get("mood") is not None else ""),
+        "mood_sub": g.get("sub", ""), "mood_cls": gauge["cls"],
+        "wsectors": data.get("watch_sectors", []),
+        "wstocks": data.get("watch_stocks", []), "news": data.get("news", []),
     }
 
 
@@ -148,7 +223,74 @@ def _vars_closing(data):
         "fii_val": f["fii"], "dii_val": f["dii"], "fii_net": f.get("net", DASH),
         "fii_cls": _flow_txt(f["fii"]) if f["fii"] != DASH else "", "dii_cls": _flow_txt(f["dii"]) if f["dii"] != DASH else "",
         "market_takeaway": data["market_takeaway"], "arrow_svg": ARROW_SVG,
+        **_closing_extra(data),
     }
+
+
+def _closing_extra(data):
+    """Variables for the six post-market cards."""
+    heat = [{"name": r["name"].replace("Nifty ", "").upper(), "pct": r["pct"], "bg": _heat_bg(r["val"])}
+            for r in data.get("sector_all", [])]
+    comm = [{**c, "chg": arrow(f"{c['pct']:+.2f}%"), "cls": chg_class(c["pct"])} for c in (data.get("commodities") or [])]
+    w = None
+    if w and w["high"] > w["low"]:
+        pos = max(0.0, min(1.0, (w["close"] - w["low"]) / (w["high"] - w["low"])))
+        below = (1 - w["close"] / w["high"]) * 100
+        rng = {"range_pos": round(pos * 100, 1), "range_close": f"NOW {w['close']:,.0f}", "range_low": f"{w['low']:,.0f}",
+               "range_high": f"{w['high']:,.0f}",
+               "range_text": "AT 52-WEEK HIGH" if below < 0.3 else f"{below:.1f}% BELOW 52-WEEK HIGH",
+               "range_cls": "up" if below < 3 else ""}
+    else:
+        rng = {"range_pos": 50, "range_close": DASH, "range_low": DASH, "range_high": DASH, "range_text": "52-week data unavailable", "range_cls": ""}
+    a = data.get("ath")
+    ath = None
+    if a:
+        rows = [{"name": r["name"], "tag": "NEW ALL-TIME HIGH", "cls": "up"} for r in a["hit"]]
+        rows += [{"name": r["name"], "tag": f"{r['pct']} from high", "cls": ""} for r in a["near"]]
+        ath = {"rows": rows[:4], "n_hit": len(a["hit"]), "n_near": len(a["near"]),
+               "head": (f"{len(a['hit'])} at all-time high today" if a["hit"] else "None at all-time high today")}
+    bull = data.get("pivot_bias") == "bull"
+    nl = data["nifty_levels"]
+    text = (f"Above {nl['r1']} → bullish momentum. Below {nl['s1']} → caution." if bull
+            else f"Below {nl['s1']} → weakness may continue. Above {nl['r1']} → relief.")
+    return {"tiles": _tiles(data, True), "heat": heat, **rng, "ath": ath, "comm": comm,
+            "gain_bars": _bars(data["top_gainers"]), "lose_bars": _bars(data["top_losers"]),
+            "tomorrow_text": text, "tomorrow_cls": "up" if bull else "dn"}
+
+
+
+def _vars_closed(data, kind, reason):
+    """Variables for the closed-day (weekend / holiday) reel."""
+    wk = data.get("weekly") or {}
+    banner = {"sat": "WEEK IN REVIEW", "sun": "WEEK AHEAD", "hol": "MARKET HOLIDAY"}[kind]
+    note = {"sat": "Markets closed today · the week at a glance", "sun": "Markets closed today · plan your week",
+            "hol": f"{reason.replace('Holiday: ', '')} · NSE & BSE closed today"}[kind]
+    t1, t2, t3 = {"sat": ("📊 Weekly Scoreboard", "🔥 Sector Scorecard · This Week", "🏆 Gainers · Losers of the Week"),
+                  "sun": ("📊 Last Week's Close", "🎯 Sector Strength · Last Week", "🔭 Key Levels for Monday"),
+                  "hol": ("📊 Last Trading Day", "🔥 Sector Scorecard · Last Week", "🔭 Key Levels · Next Session")}[kind]
+    cta = {"sat": "💾 Save this weekly wrap 🎯", "sun": "💾 Save this for Monday 🎯", "hol": "💾 Save this · see you next session 🎯"}[kind]
+    tiles = _tiles(data, True)
+    if kind != "hol" and wk.get("index"):      # weekly % instead of the last day's %
+        for t, key in zip(tiles, ("nifty", "banknifty", "sensex")):
+            v = wk["index"].get(key)
+            if v is not None:
+                t["chg"], t["cls"] = arrow(f"{v:+.2f}%"), ("dn" if v < 0 else "up")
+                t["color"] = "#FF4141" if v < 0 else "#19E06A"
+    sectors = wk.get("sectors") or data.get("sector_all", [])
+    heat = [{"name": x["name"].replace("Nifty ", "").upper(), "pct": x["pct"], "bg": _heat_bg(x["val"])} for x in sectors]
+    bull = data.get("pivot_bias") == "bull"
+    nl, bl = data["nifty_levels"], data["banknifty_levels"]
+    text = (f"Above {nl['r1']} → bullish momentum. Below {nl['s1']} → caution." if bull
+            else f"Below {nl['s1']} → weakness may continue. Above {nl['r1']} → relief.")
+    comm = [{**c, "chg": arrow(f"{c['pct']:+.2f}%"), "cls": chg_class(c["pct"])} for c in (data.get("commodities") or [])]
+    return {"banner": banner, "note": note, "t1": t1, "t2": t2, "t3": t3, "cta": cta, "tiles": tiles, "heat": heat,
+            "levels_mode": kind != "sat", "comm": comm,
+            "gain_bars": _bars(wk.get("gainers") or []), "lose_bars": _bars(wk.get("losers") or []),
+            "nifty_s1": nl["s1"], "nifty_s2": nl["s2"], "nifty_r1": nl["r1"], "nifty_r2": nl["r2"],
+            "bank_s1": bl["s1"], "bank_s2": bl["s2"], "bank_r1": bl["r1"], "bank_r2": bl["r2"],
+            "tomorrow_text": text, "tomorrow_cls": "up" if bull else "dn",
+            "day": data["date"]["day"], "month_year": data["date"]["month_year"], "weekday": data["date"]["weekday"]}
+
 
 
 def _vars_quiz(data, content):
@@ -248,14 +390,20 @@ def _motion(slot, data, content, out_dir):
         print(f"Animation variant today: {v['name']}")
         if slot == "morning":
             base, tpl = _vars_morning(data), "template_morning_reel.html"
-            stages = [{"stage": i} for i in (1, 2, 3, 4)]; secs = (5, 5, 5, 8); thumb_stage = 3; special = {0: {"intro": [".title-wrap", ".hero .bull"]}}
+            stages = [{"stage": i} for i in (1, 2, 3, 4)]; secs = (5, 5, 6, 8); thumb_stage = 3; special = {0: {"intro": [".title-wrap", ".hero .bull"]}}
+        elif slot == "closed":
+            from market_calendar import closed_kind
+            kind = closed_kind() or "sun"
+            base, tpl = _vars_closed(data, kind, content.get("reason", "")), "template_closed_reel.html"
+            stages = [{"stage": i} for i in (1, 2, 3, 4)]; secs = (5, 5, 5, 8); thumb_stage = 3; special = {0: {"intro": [".banner", ".hero .chart"]}}
         elif slot == "closing":
             base, tpl = _vars_closing(data), "template_postmarket_reel.html"
-            stages = [{"stage": i} for i in (1, 2, 3, 4)]; secs = (6, 5, 5, 8); thumb_stage = 3; special = {0: {"intro": [".banner", ".hero .chart"]}}
+            stages = [{"stage": i} for i in (1, 2, 3, 4, 5, 6)]; secs = (5, 4, 4, 4, 4, 8); thumb_stage = 5; special = {0: {"intro": [".banner", ".hero .chart"]}}
         else:
             base, tpl = _vars_quiz(data, content), "template_quiz_reel.html"
             stages = [{"stage": i, "reveal": i >= 7} for i in range(1, 8)]; secs = (4, 2, 2, 2, 2, 8, 10); thumb_stage = 5
             special = {0: {"intro": [".qtitle", ".qbox"]}, 5: {"countdown": True}, 6: {"force": [".reveal"], "confetti": True}}
+        slot = "morning" if slot == "closed" else slot   # closed-day reel is the morning slot's file
         video = os.path.join(out_dir, f"{slot}_reel.mp4")
         thumb = os.path.join(out_dir, f"{slot}_thumb.png")
         M.render_animated(tpl, base, stages, secs, video, thumb, thumb_stage, v, special)
@@ -268,6 +416,13 @@ def _motion(slot, data, content, out_dir):
 # --------------------------------------------------------------------------- public entry point
 def render_slot(slot, data, content, out_dir=OUT_DIR):
     os.makedirs(out_dir, exist_ok=True)
+
+    # Closed-day animated reel (weekend / holiday); falls back to the simple card below if anything goes wrong
+    if content["mode"] == "weekend_reel":
+        res = _motion("closed", data, content, out_dir)
+        if res:
+            return res
+        content["mode"] = "card"
 
     # Closed-day text card (weekend / holiday) -> Pillow
     if content["mode"] == "card":
@@ -294,15 +449,15 @@ def render_slot(slot, data, content, out_dir=OUT_DIR):
         pngs = [os.path.join(out_dir, f"morning_s{i}.png") for i in (1, 2, 3, 4)]
         _screenshots([("template_morning_reel.html", {**base, "stage": i + 1}, tall, png) for i, png in enumerate(pngs)])
         video = os.path.join(out_dir, "morning_reel.mp4")
-        _make_video(list(zip(pngs, (5, 5, 5, 8))), video)   # 23s: sections appear step by step
+        _make_video(list(zip(pngs, (5, 5, 6, 8))), video)   # 24s: sections appear step by step
         return {"type": "video", "path": video, "thumb": pngs[-1]}
 
     if slot == "closing":
         base = _vars_closing(data)
-        pngs = [os.path.join(out_dir, f"closing_s{i}.png") for i in (1, 2, 3, 4)]
+        pngs = [os.path.join(out_dir, f"closing_s{i}.png") for i in (1, 2, 3, 4, 5, 6)]
         _screenshots([("template_postmarket_reel.html", {**base, "stage": i + 1}, tall, png) for i, png in enumerate(pngs)])
         video = os.path.join(out_dir, "closing_reel.mp4")
-        _make_video(list(zip(pngs, (6, 5, 5, 8))), video)   # 24s: sections appear step by step
+        _make_video(list(zip(pngs, (5, 4, 4, 4, 4, 8))), video)   # 29s: one card per step
         return {"type": "video", "path": video, "thumb": pngs[-1]}
 
     if slot == "quiz":
