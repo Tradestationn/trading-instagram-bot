@@ -130,6 +130,10 @@ def run(slot, dry_run=False, demo=False):
     is_open, reason = is_market_open_today(now)
     print(f"Market: {'OPEN' if is_open else 'CLOSED'} ({reason})")
 
+    if slot == "closing" and not is_open and not demo:
+        print(f"\nSKIPPED - the market is closed today ({reason}), so there is no post-market report. Nothing was posted.")
+        return
+
     # Only the two market-data slots need live numbers, and only on trading days
     needs_data = slot in ("morning", "closing") and is_open
     closed_reel = slot == "morning" and not is_open     # weekend / holiday: animated Week-in-Review / Week-Ahead reel
