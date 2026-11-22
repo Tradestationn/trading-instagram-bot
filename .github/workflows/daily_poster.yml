@@ -41,15 +41,13 @@ on:
           - quiz
           - closing
           - reel
-          - voicetest
-          - voicetest_parler
-          - voicetest_indicf5
-          - reel_indicf5
+          - reel_kokoro
+          - voicetest_kokoro
 
 jobs:
   post-to-instagram:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 180
 
     steps:
       - name: Determine slot and today's date (IST)
@@ -58,6 +56,12 @@ jobs:
             if [ "${{ github.event.inputs.slot }}" = "reel_indicf5" ]; then
               echo "SLOT=reel" >> $GITHUB_ENV
               echo "FORCE_VOICE=indicf5" >> $GITHUB_ENV
+            elif [ "${{ github.event.inputs.slot }}" = "reel_kokoro" ]; then
+              echo "SLOT=reel" >> $GITHUB_ENV
+              echo "FORCE_VOICE=kokoro" >> $GITHUB_ENV
+            elif [ "${{ github.event.inputs.slot }}" = "reel_sarvam" ]; then
+              echo "SLOT=reel" >> $GITHUB_ENV
+              echo "FORCE_VOICE=sarvam" >> $GITHUB_ENV
             else
               echo "SLOT=${{ github.event.inputs.slot }}" >> $GITHUB_ENV
             fi
@@ -115,6 +119,21 @@ jobs:
           pip install "sentencepiece==0.2.0"
           python -c "import torch, torchaudio; print('torch', torch.__version__, 'torchaudio', torchaudio.__version__)"
 
+      - name: Cache Kokoro voice model
+        if: env.SLOT == 'voicetest_kokoro' || env.FORCE_VOICE == 'kokoro' || vars.USE_KOKORO == '1'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-kokoro-v1
+
+      - name: Install free Hindi voice (Kokoro)
+        if: env.SLOT == 'voicetest_kokoro' || env.FORCE_VOICE == 'kokoro' || vars.USE_KOKORO == '1'
+        run: |
+          sudo apt-get install -y espeak-ng
+          pip install torch==2.4.1 --extra-index-url https://download.pytorch.org/whl/cpu
+          pip install "kokoro>=0.9.4" soundfile
+          python -c "import kokoro; print('kokoro ok')"
+
       - name: Cache IndicF5 voice model
         if: env.SLOT == 'voicetest_indicf5' || env.FORCE_VOICE == 'indicf5' || vars.USE_INDICF5 == '1'
         uses: actions/cache@v4
@@ -149,9 +168,18 @@ jobs:
           pip install -r requirements.txt
           playwright install chromium --with-deps
 
+      - name: Restore saved IndicF5 voice clips
+        if: env.SLOT == 'voicetest_indicf5' || env.FORCE_VOICE == 'indicf5' || vars.USE_INDICF5 == '1'
+        uses: actions/cache/restore@v4
+        with:
+          path: voice_cache
+          key: indicf5-voice-v1-${{ github.run_id }}
+          restore-keys: indicf5-voice-v1-
+
       - name: Generate & Publish to Instagram
         if: github.event_name == 'workflow_dispatch' || steps.done.outputs.cache-hit != 'true'
         env:
+          PYTHONUNBUFFERED: "1"
           IG_SESSIONID: ${{ secrets.IG_SESSIONID }}
           IG_USERNAME: ${{ secrets.IG_USERNAME }}
           IG_PASSWORD: ${{ secrets.IG_PASSWORD }}
@@ -160,13 +188,26 @@ jobs:
           GOOGLE_TTS_API_KEY: ${{ secrets.GOOGLE_TTS_API_KEY }}
           GOOGLE_TTS_VOICE: ${{ secrets.GOOGLE_TTS_VOICE }}
           USE_PARLER: ${{ vars.USE_PARLER }}
+          SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
+          SARVAM_SPEAKER: ${{ vars.SARVAM_SPEAKER }}
+          SARVAM_MODEL: ${{ vars.SARVAM_MODEL }}
+          SARVAM_PACE: ${{ vars.SARVAM_PACE }}
           USE_INDICF5: ${{ vars.USE_INDICF5 }}
+          USE_KOKORO: ${{ vars.USE_KOKORO }}
+          KOKORO_VOICE: ${{ vars.KOKORO_VOICE }}
           INDICF5_REF_TEXT: ${{ vars.INDICF5_REF_TEXT }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           PARLER_SPEAKER: ${{ vars.PARLER_SPEAKER }}
           PARLER_STYLE: ${{ vars.PARLER_STYLE }}
         run: |
           python main.py --slot $SLOT
+
+      - name: Save IndicF5 voice clips for next time
+        if: always() && (env.SLOT == 'voicetest_indicf5' || env.FORCE_VOICE == 'indicf5' || vars.USE_INDICF5 == '1') && hashFiles('voice_cache/**') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: voice_cache
+          key: indicf5-voice-v1-${{ github.run_id }}
 
       - name: Remember that this slot is done for today
         if: github.event_name != 'workflow_dispatch' && steps.done.outputs.cache-hit != 'true'
