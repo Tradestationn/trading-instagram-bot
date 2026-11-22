@@ -231,6 +231,33 @@ def _tts_parler(text, path):
     return dur, _estimate_words(text, dur)
 
 
+def sarvam_configured():
+    return bool(os.environ.get("SARVAM_API_KEY", "").strip())
+
+
+def _tts_sarvam(text, path):
+    """Sarvam AI Bulbul: natural Indian-language voices through a fast API (seconds per reel). Uses the free signup credits first."""
+    import base64
+    import requests
+    body = {"text": text, "language_code": "hi-IN",
+            "model": os.environ.get("SARVAM_MODEL", "").strip() or "bulbul:v3",
+            "speaker": os.environ.get("SARVAM_SPEAKER", "").strip() or "priya"}
+    pace = os.environ.get("SARVAM_PACE", "").strip()
+    if pace:
+        body["pace"] = float(pace)
+    r = requests.post("https://api.sarvam.ai/text-to-speech", timeout=90,
+                      headers={"api-subscription-key": os.environ["SARVAM_API_KEY"].strip(), "Content-Type": "application/json"}, json=body)
+    if r.status_code == 402:
+        raise RuntimeError("Sarvam credits are finished (HTTP 402) - add credits or switch voice")
+    if r.status_code != 200:
+        raise RuntimeError(f"Sarvam error {r.status_code}: {r.text[:300]}")
+    with open(path, "wb") as f:
+        f.write(base64.b64decode("".join(r.json()["audios"])))
+    dur = _dur(path)
+    print(f"  Sarvam voice ({body['speaker']}): {dur:.1f}s of audio", flush=True)
+    return dur, _estimate_words(text, dur)
+
+
 _F5 = {}
 # Default reference voice = the sample clip that ships inside the IndicF5 model repo (female, Punjabi accent). Its exact transcript:
 F5_REF_FILE = "prompts/PAN_F_HAPPY_00001.wav"
@@ -243,9 +270,23 @@ def indicf5_enabled():
 
 def _tts_indicf5(text, path):
     """AI4Bharat IndicF5: free open-source Hindi voice that copies the accent of a short reference clip. CPU, slow, free."""
+    import hashlib
+    import shutil
     import time
     import numpy as np
     import soundfile as sf
+
+    # Saved voice clips: a scene that was already made is reused instantly (the CPU voice is slow, so each line is made only once)
+    ref_text_key = os.environ.get("INDICF5_REF_TEXT", "").strip() or F5_REF_TEXT
+    ckey = hashlib.sha1((text + "|" + ref_text_key).encode("utf-8")).hexdigest()[:16]
+    cdir = os.environ.get("INDICF5_CACHE_DIR", "voice_cache")
+    cpath = os.path.join(cdir, ckey + ".wav")
+    if os.path.exists(cpath):
+        shutil.copy(cpath, path)
+        dur = _dur(path)
+        print(f"  IndicF5 voice: reused a saved clip ({dur:.1f}s)", flush=True)
+        return dur, _estimate_words(text, dur)
+
     import torch
     from huggingface_hub import hf_hub_download
     from transformers import AutoModel
@@ -262,8 +303,39 @@ def _tts_indicf5(text, path):
     if audio.dtype == np.int16:
         audio = audio.astype(np.float32) / 32768.0
     sf.write(path, audio.astype(np.float32), 24000)
+    os.makedirs(cdir, exist_ok=True)
+    shutil.copy(path, cpath)
     dur = _dur(path)
-    print(f"  IndicF5 voice: {dur:.1f}s of audio made in {time.time() - t0:.0f}s")
+    print(f"  IndicF5 voice: {dur:.1f}s of audio made in {time.time() - t0:.0f}s", flush=True)
+    return dur, _estimate_words(text, dur)
+
+
+def kokoro_enabled():
+    return os.environ.get("USE_KOKORO", "").strip() == "1"
+
+
+_KK = {}
+
+
+def _tts_kokoro(text, path):
+    """Kokoro-82M: free open-source Hindi voice, tiny and fast on CPU, no key / no reference clip needed."""
+    import time
+    import numpy as np
+    import soundfile as sf
+    if "pipe" not in _KK:
+        from kokoro import KPipeline
+        _KK["pipe"] = KPipeline(lang_code="h")
+    voice = os.environ.get("KOKORO_VOICE", "").strip() or "hf_alpha"
+    speed = float(os.environ.get("KOKORO_SPEED", "").strip() or 0.95)
+    t0 = time.time()
+    parts = []
+    for _gs, _ps, audio in _KK["pipe"](text.replace("।", ". "), voice=voice, speed=speed):
+        a = audio.detach().cpu().numpy() if hasattr(audio, "detach") else np.asarray(audio)
+        parts.append(a.astype(np.float32))
+        parts.append(np.zeros(int(24000 * 0.12), dtype=np.float32))
+    sf.write(path, np.concatenate(parts), 24000)
+    dur = _dur(path)
+    print(f"  Kokoro voice {voice}: {dur:.1f}s of audio made in {time.time() - t0:.0f}s", flush=True)
     return dur, _estimate_words(text, dur)
 
 
@@ -364,6 +436,24 @@ def synth(text, idx, outdir, engine):
             if engine == "google":
                 raise
             print(f"Google voice failed ({type(e).__name__}: {e}) - using the free Microsoft voice instead")
+    if engine == "sarvam" or (engine == "auto" and sarvam_configured()):
+        try:
+            path = os.path.join(outdir, f"vo_{idx}.wav")
+            d, w = _tts_sarvam(text, path)
+            return path, d, w, "sarvam"
+        except Exception as e:
+            if engine == "sarvam":
+                raise
+            print(f"Sarvam voice failed ({type(e).__name__}: {e}) - trying the next voice")
+    if engine == "kokoro" or (engine == "auto" and kokoro_enabled()):
+        try:
+            path = os.path.join(outdir, f"vo_{idx}.wav")
+            d, w = _tts_kokoro(text, path)
+            return path, d, w, "kokoro"
+        except Exception as e:
+            if engine == "kokoro":
+                raise
+            print(f"Kokoro voice failed ({type(e).__name__}: {e}) - trying the next voice")
     if engine == "indicf5" or (engine == "auto" and indicf5_enabled()):
         try:
             path = os.path.join(outdir, f"vo_{idx}.wav")
@@ -616,6 +706,8 @@ def build(out_path, engine="auto", script=ZONE_SCRIPT_HI, lesson=None, frames_at
     files = []
     for i, text in enumerate(script["scenes"]):
         path, d, w, used = synth(text, i, work, engine)
+        if script.get("subs"):                       # Roman Hinglish subtitles (voice stays Hindi)
+            w = _estimate_words(script["subs"][i], d)
         lead = 0.25
         end = t + lead + d + (0.45 if i < len(script["scenes"]) - 1 else 3.2)
         viz = (script.get("viz") or [None] * len(script["scenes"]))[i]
@@ -669,14 +761,16 @@ def build(out_path, engine="auto", script=ZONE_SCRIPT_HI, lesson=None, frames_at
 
 def render_edu(lesson_title, out_dir="generated", engine="auto"):
     """8 PM reel: Hindi narrated lesson. Returns (result dict, Hindi caption)."""
-    from edu_scripts import SCRIPTS, TAGS
+    from edu_scripts import SCRIPTS, TAGS, SUBS
     sc = dict(SCRIPTS[lesson_title])
+    if lesson_title in SUBS and len(SUBS[lesson_title]) == len(sc["scenes"]):
+        sc["subs"] = SUBS[lesson_title]
     own_file = find_own_voice(lesson_title)
     if own_file and engine not in ("silent",):
         sc["voice_file"] = own_file
         engine = "own"
         print(f"Using your own recorded voice: {os.path.basename(own_file)}")
-    if engine == "auto" and eleven_configured() and not parler_enabled() and not indicf5_enabled() and os.environ.get("VOICE_POLICY", "eleven_only") == "eleven_only":
+    if engine == "auto" and eleven_configured() and not parler_enabled() and not indicf5_enabled() and not kokoro_enabled() and not sarvam_configured() and os.environ.get("VOICE_POLICY", "eleven_only") == "eleven_only":
         engine = "eleven"            # ElevenLabs only: never post a weaker voice
     if engine == "eleven":
         need = sum(len(x) for x in sc["scenes"])
@@ -694,7 +788,7 @@ def render_edu(lesson_title, out_dir="generated", engine="auto"):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--engine", choices=["auto", "edge", "eleven", "google", "parler", "indicf5", "flite", "silent"], default="auto")
+    ap.add_argument("--engine", choices=["auto", "edge", "eleven", "google", "parler", "indicf5", "sarvam", "kokoro", "flite", "silent"], default="auto")
     ap.add_argument("--out", default=os.path.join("generated", "narrated_reel.mp4"))
     ap.add_argument("--lang", choices=["hi", "en"], default="hi")
     ap.add_argument("--lesson", default=None, help="title key from edu_scripts.SCRIPTS")

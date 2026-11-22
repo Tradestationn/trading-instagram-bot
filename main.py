@@ -104,6 +104,22 @@ def _thumb_path(result):
 
 
 def run(slot, dry_run=False, demo=False):
+    if slot == "voicetest_sarvam":   # a few Sarvam Hindi voices to compare (costs about Rs 1 per voice of your free credits). Never posts.
+        import narrated_reel as N
+        os.makedirs("generated", exist_ok=True)
+        for spk in [x.strip() for x in os.environ.get("SARVAM_TEST_SPEAKERS", "priya,ritu,shubh,aditya").split(",") if x.strip()]:
+            os.environ["SARVAM_SPEAKER"] = spk
+            N.build(os.path.join("generated", f"voicetest_sarvam_{spk}.mp4"), engine="sarvam")
+        return
+    if slot == "voicetest_kokoro":   # free fast Hindi voice (Kokoro): 4 voices to compare, with Roman subtitles. Never posts.
+        import narrated_reel as N
+        from edu_scripts import SCRIPTS, SUBS
+        os.makedirs("generated", exist_ok=True)
+        sc = dict(SCRIPTS["SUPPORT IS A ZONE, NOT A LINE"]); sc["subs"] = SUBS["SUPPORT IS A ZONE, NOT A LINE"]
+        for v in ("hf_alpha", "hf_beta", "hm_omega", "hm_psi"):
+            os.environ["KOKORO_VOICE"] = v
+            N.build(os.path.join("generated", f"voicetest_kokoro_{v}.mp4"), engine="kokoro", script=sc)
+        return
     if slot == "voicetest_indicf5":   # free open-source Hindi voice (IndicF5) test. Never posts.
         import narrated_reel as N
         os.makedirs("generated", exist_ok=True)
@@ -199,7 +215,7 @@ def run(slot, dry_run=False, demo=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--slot", choices=["morning", "quiz", "closing", "reel", "voicetest", "voicetest_parler", "voicetest_indicf5"], default="morning")
+    parser.add_argument("--slot", choices=["morning", "quiz", "closing", "reel", "voicetest", "voicetest_parler", "voicetest_indicf5", "voicetest_sarvam", "voicetest_kokoro"], default="morning")
     parser.add_argument("--dry-run", action="store_true", help="render only, never post")
     parser.add_argument("--demo", action="store_true", help="use sample numbers (never posts)")
     args = parser.parse_args()

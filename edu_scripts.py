@@ -110,3 +110,43 @@ SCRIPTS = {
                     "📌 सेव करें।\n💬 आपने कौन-सा ट्रैप सबसे ज़्यादा झेला है?"),
     },
 }
+
+
+# Roman Hinglish subtitles shown on screen (one line per scene, same order as "scenes"). The voice stays Hindi.
+SUBS = {
+    "THE 1:3 RISK-REWARD FORMULA": [
+        "Kya aap jaante hain, paisa kamaane ke liye zyaadatar trade jeetna zaroori nahi hai?",
+        "Sabse pehle stop loss tay kijiye. Agar stop nahi ban raha, toh trade mat lijiye.",
+        "Kam se kam 1 ratio 2 rakhiye. Stop 40 point ka hai, toh target 80 point se upar hona chahiye.",
+        "1 ratio 3 par, 10 mein se sirf 4 trade jeetne par bhi aap 6R ke faayde mein rehte hain.",
+        "Jeetne ki dar nahi, apne ratio ko bachaiye. Roz aise trading sabak ke liye follow kijiye.",
+    ],
+    "POSITION SIZING 101": [
+        "Ek hi formula tay karta hai ki aap trading ka pehla saal bacha paayenge ya nahi.",
+        "Har trade mein sirf 1 percent risk lijiye. 2 lakh ki poonji par, ye 2 hazaar rupaye se zyaada nahi.",
+        "Quantity stop se tay hoti hai. Stop chaudaa hai, toh share kam lijiye, risk wahi rakhiye.",
+        "Din ka nuksaan 2 se 3 percent par pahunche, toh trading band kar dijiye. Kal market phir khulega.",
+        "Badi position nahi, sahi position aapko market mein tikaye rakhti hai. Roz ke sabak ke liye follow kijiye.",
+    ],
+    "SUPPORT IS A ZONE, NOT A LINE": [
+        "Kya aapka stop loss har baar, market palatne se theek pehle hit ho jaata hai?",
+        "Keemat girti hai, aur kharidaar baar-baar usi ilaake mein aa jaate hain.",
+        "Yahi support hai. Lekin ye ek zone hai, koi patli line nahi. Touch giniye. Ek. Do. Teen.",
+        "Ab confirmation candle ka intezaar kijiye. Uske baad entry lijiye, stop zone ke theek neeche rakhiye, aur target agle level par.",
+        "Zone par keemat ki pratikriya ko trade kijiye, andaze ko nahi. Roz aise trading sabak ke liye follow kijiye.",
+    ],
+    "STOP REVENGE TRADING": [
+        "Account doobane ka sabse tez tareeka, kisi chart pattern mein nahi chhipa hai.",
+        "Lagaataar do loss hon, toh terminal band kijiye. Tees minute tehal kar aaiye.",
+        "Har trade likhiye: entry, stop, target aur apna mood. Galatiyon ke pattern jaldi dikh jaate hain.",
+        "Trade ko process se parakhiye, profit se nahi. Plan follow kiya, stop lagaya, size sahi rakha.",
+        "Market aapka nuksaan wapas nahi lautayega. Roz aise sabak ke liye follow kijiye.",
+    ],
+    "BREAKOUT OR TRAP?": [
+        "Asli breakout aur bull trap mein farq kaise pehchaanein?",
+        "Volume dekhiye. Asli breakout mein volume average se kaafi zyaada hota hai.",
+        "Retest ka intezaar kijiye. Mazboot breakout aksar toote hue level par lautkar tikta hai.",
+        "Jo candle resistance ke upar jaakar neeche band ho, woh signal nahi, chetavani hai.",
+        "Bina volume ka breakout, sirf ek afwaah hai. Roz ke sabak ke liye follow kijiye.",
+    ],
+}

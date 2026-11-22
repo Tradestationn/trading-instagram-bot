@@ -1,0 +1,229 @@
+name: Daily Instagram Trading Poster
+
+concurrency:
+  group: instagram-poster
+  cancel-in-progress: false
+
+on:
+  schedule:
+    # Each slot has a main time + two backups. If GitHub is late or skips one, a backup runs.
+    # A post is made only once per slot per day (see the "already posted" check below).
+    # 09:00 IST Morning Outlook (an extra run 10 minutes early, because the reel takes a few minutes to render)
+    - cron: '20 3 * * *'
+    - cron: '30 3 * * *'
+    - cron: '50 3 * * *'
+    - cron: '20 4 * * *'
+    # 12:00 IST Quiz
+    - cron: '20 6 * * *'
+    - cron: '30 6 * * *'
+    - cron: '50 6 * * *'
+    - cron: '20 7 * * *'
+    # 16:00 IST Post-Market
+    - cron: '20 10 * * *'
+    - cron: '30 10 * * *'
+    - cron: '50 10 * * *'
+    - cron: '20 11 * * *'
+    # 20:00 IST Hindi Education Reel
+    - cron: '20 14 * * *'
+    - cron: '30 14 * * *'
+    - cron: '50 14 * * *'
+    - cron: '20 15 * * *'
+
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: 'Choose which content slot to test'
+        required: true
+        default: 'quiz'
+        type: choice
+        options:
+          - morning
+          - quiz
+          - closing
+          - reel
+          - reel_kokoro
+          - voicetest_kokoro
+
+jobs:
+  post-to-instagram:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Determine slot and today's date (IST)
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ "${{ github.event.inputs.slot }}" = "reel_indicf5" ]; then
+              echo "SLOT=reel" >> $GITHUB_ENV
+              echo "FORCE_VOICE=indicf5" >> $GITHUB_ENV
+            elif [ "${{ github.event.inputs.slot }}" = "reel_kokoro" ]; then
+              echo "SLOT=reel" >> $GITHUB_ENV
+              echo "FORCE_VOICE=kokoro" >> $GITHUB_ENV
+            elif [ "${{ github.event.inputs.slot }}" = "reel_sarvam" ]; then
+              echo "SLOT=reel" >> $GITHUB_ENV
+              echo "FORCE_VOICE=sarvam" >> $GITHUB_ENV
+            else
+              echo "SLOT=${{ github.event.inputs.slot }}" >> $GITHUB_ENV
+            fi
+          else
+            case "${{ github.event.schedule }}" in
+              "20 3 * * *"|"30 3 * * *"|"50 3 * * *"|"20 4 * * *")   echo "SLOT=morning" >> $GITHUB_ENV ;;
+              "20 6 * * *"|"30 6 * * *"|"50 6 * * *"|"20 7 * * *")   echo "SLOT=quiz"    >> $GITHUB_ENV ;;
+              "20 10 * * *"|"30 10 * * *"|"50 10 * * *"|"20 11 * * *") echo "SLOT=closing" >> $GITHUB_ENV ;;
+              "20 14 * * *"|"30 14 * * *"|"50 14 * * *"|"20 15 * * *") echo "SLOT=reel"    >> $GITHUB_ENV ;;
+              *) echo "Unknown schedule"; exit 1 ;;
+            esac
+          fi
+          echo "TODAY=$(TZ=Asia/Kolkata date +%Y-%m-%d)" >> $GITHUB_ENV
+
+      - name: Already posted today?
+        id: done
+        uses: actions/cache/restore@v4
+        with:
+          path: posted.txt
+          key: posted-${{ env.SLOT }}-${{ env.TODAY }}
+
+      - name: Skip notice
+        if: github.event_name != 'workflow_dispatch' && steps.done.outputs.cache-hit == 'true'
+        run: echo "Slot ${{ env.SLOT }} was already posted today - nothing to do."
+
+      - name: Checkout Repository
+        if: github.event_name == 'workflow_dispatch' || steps.done.outputs.cache-hit != 'true'
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        if: github.event_name == 'workflow_dispatch' || steps.done.outputs.cache-hit != 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install System Dependencies & Fonts
+        if: github.event_name == 'workflow_dispatch' || steps.done.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-dejavu-core fonts-liberation fonts-noto-core ffmpeg
+
+      - name: Cache free Hindi voice model
+        if: env.SLOT == 'voicetest_parler' || vars.USE_PARLER == '1'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-indic-parler-tts-v1
+
+      - name: Install free Hindi voice (Indic Parler-TTS)
+        if: env.SLOT == 'voicetest_parler' || vars.USE_PARLER == '1'
+        run: |
+          pip install "numpy<2" torch==2.4.1 torchaudio==2.4.1 --extra-index-url https://download.pytorch.org/whl/cpu
+          pip install soundfile git+https://github.com/huggingface/parler-tts.git
+          pip install "sentencepiece==0.2.0"
+          python -c "import torch, torchaudio; print('torch', torch.__version__, 'torchaudio', torchaudio.__version__)"
+
+      - name: Cache Kokoro voice model
+        if: env.SLOT == 'voicetest_kokoro' || env.FORCE_VOICE == 'kokoro' || vars.USE_KOKORO == '1'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-kokoro-v1
+
+      - name: Install free Hindi voice (Kokoro)
+        if: env.SLOT == 'voicetest_kokoro' || env.FORCE_VOICE == 'kokoro' || vars.USE_KOKORO == '1'
+        run: |
+          sudo apt-get install -y espeak-ng
+          pip install torch==2.4.1 --extra-index-url https://download.pytorch.org/whl/cpu
+          pip install "kokoro>=0.9.4" soundfile
+          python -c "import kokoro; print('kokoro ok')"
+
+      - name: Cache IndicF5 voice model
+        if: env.SLOT == 'voicetest_indicf5' || env.FORCE_VOICE == 'indicf5' || vars.USE_INDICF5 == '1'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-indicf5-v1
+
+      - name: Free up disk space for the voice model
+        if: env.SLOT == 'voicetest_indicf5' || env.FORCE_VOICE == 'indicf5' || vars.USE_INDICF5 == '1'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo apt-get clean
+          df -h / | tail -1
+
+      - name: Install free Hindi voice (IndicF5)
+        if: env.SLOT == 'voicetest_indicf5' || env.FORCE_VOICE == 'indicf5' || vars.USE_INDICF5 == '1'
+        env:
+          PIP_NO_CACHE_DIR: "1"
+        run: |
+          pip install "numpy<2" torch==2.4.1 torchaudio==2.4.1 --extra-index-url https://download.pytorch.org/whl/cpu
+          pip install soundfile huggingface_hub
+          pip install git+https://github.com/ai4bharat/IndicF5.git
+          pip install "numpy<2" "pyarrow==17.0.0" "datasets==2.21.0" "transformers==4.49.0"
+          pip install torch==2.4.1 torchaudio==2.4.1 --extra-index-url https://download.pytorch.org/whl/cpu
+          pip install "numpy<2" "pyarrow==17.0.0"
+          python -c "import torch, torchaudio; print('torch', torch.__version__, 'torchaudio', torchaudio.__version__)"
+
+      - name: Install Python Dependencies
+        if: github.event_name == 'workflow_dispatch' || steps.done.outputs.cache-hit != 'true'
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          playwright install chromium --with-deps
+
+      - name: Restore saved IndicF5 voice clips
+        if: env.SLOT == 'voicetest_indicf5' || env.FORCE_VOICE == 'indicf5' || vars.USE_INDICF5 == '1'
+        uses: actions/cache/restore@v4
+        with:
+          path: voice_cache
+          key: indicf5-voice-v1-${{ github.run_id }}
+          restore-keys: indicf5-voice-v1-
+
+      - name: Generate & Publish to Instagram
+        if: github.event_name == 'workflow_dispatch' || steps.done.outputs.cache-hit != 'true'
+        env:
+          PYTHONUNBUFFERED: "1"
+          IG_SESSIONID: ${{ secrets.IG_SESSIONID }}
+          IG_USERNAME: ${{ secrets.IG_USERNAME }}
+          IG_PASSWORD: ${{ secrets.IG_PASSWORD }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
+          GOOGLE_TTS_API_KEY: ${{ secrets.GOOGLE_TTS_API_KEY }}
+          GOOGLE_TTS_VOICE: ${{ secrets.GOOGLE_TTS_VOICE }}
+          USE_PARLER: ${{ vars.USE_PARLER }}
+          SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
+          SARVAM_SPEAKER: ${{ vars.SARVAM_SPEAKER }}
+          SARVAM_MODEL: ${{ vars.SARVAM_MODEL }}
+          SARVAM_PACE: ${{ vars.SARVAM_PACE }}
+          USE_INDICF5: ${{ vars.USE_INDICF5 }}
+          USE_KOKORO: ${{ vars.USE_KOKORO }}
+          KOKORO_VOICE: ${{ vars.KOKORO_VOICE }}
+          INDICF5_REF_TEXT: ${{ vars.INDICF5_REF_TEXT }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          PARLER_SPEAKER: ${{ vars.PARLER_SPEAKER }}
+          PARLER_STYLE: ${{ vars.PARLER_STYLE }}
+        run: |
+          python main.py --slot $SLOT
+
+      - name: Save IndicF5 voice clips for next time
+        if: always() && (env.SLOT == 'voicetest_indicf5' || env.FORCE_VOICE == 'indicf5' || vars.USE_INDICF5 == '1') && hashFiles('voice_cache/**') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: voice_cache
+          key: indicf5-voice-v1-${{ github.run_id }}
+
+      - name: Remember that this slot is done for today
+        if: github.event_name != 'workflow_dispatch' && steps.done.outputs.cache-hit != 'true'
+        run: echo "${{ env.SLOT }} ${{ env.TODAY }}" > posted.txt
+
+      - name: Save "already posted" marker
+        if: github.event_name != 'workflow_dispatch' && steps.done.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: posted.txt
+          key: posted-${{ env.SLOT }}-${{ env.TODAY }}
+
+      - name: Upload Generated Files as Artifact (Backup)
+        if: always() && hashFiles('generated/**') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: instagram-card-${{ env.SLOT }}
+          path: generated/
+          retention-days: 7
