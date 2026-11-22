@@ -130,7 +130,7 @@ jobs:
         if: env.SLOT == 'voicetest_kokoro' || env.FORCE_VOICE == 'kokoro' || vars.USE_KOKORO == '1'
         run: |
           sudo apt-get install -y espeak-ng
-          pip install torch==2.4.1 --extra-index-url https://download.pytorch.org/whl/cpu
+          pip install torch==2.6.0 --extra-index-url https://download.pytorch.org/whl/cpu
           pip install "kokoro>=0.9.4" soundfile
           python -c "import kokoro; print('kokoro ok')"
 
