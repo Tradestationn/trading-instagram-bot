@@ -88,12 +88,13 @@ def _estimate_words(text, dur, lead=0.05):
 def _tts_edge(text, path):
     import edge_tts
     words = []
+    voice = VOICE if _is_hindi(text) else os.environ.get("TTS_VOICE_EN", "en-US-AriaNeural")
 
     async def go():
         try:
-            com = edge_tts.Communicate(text, VOICE, rate=RATE, boundary="WordBoundary")
+            com = edge_tts.Communicate(text, voice, rate=RATE, boundary="WordBoundary")
         except TypeError:
-            com = edge_tts.Communicate(text, VOICE, rate=RATE)
+            com = edge_tts.Communicate(text, voice, rate=RATE)
         with open(path, "wb") as f:
             async for ch in com.stream():
                 if ch["type"] == "audio":
