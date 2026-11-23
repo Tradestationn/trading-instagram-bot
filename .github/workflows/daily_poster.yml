@@ -131,7 +131,8 @@ jobs:
         run: |
           sudo apt-get install -y espeak-ng
           pip install torch==2.6.0 --extra-index-url https://download.pytorch.org/whl/cpu
-          pip install "kokoro>=0.9.4" soundfile
+          pip install "kokoro>=0.9.4" soundfile "misaki[en]"
+          python -m spacy download en_core_web_sm || pip install en_core_web_sm
           python -c "import kokoro; print('kokoro ok')"
 
       - name: Cache IndicF5 voice model
@@ -195,6 +196,7 @@ jobs:
           USE_INDICF5: ${{ vars.USE_INDICF5 }}
           USE_KOKORO: ${{ vars.USE_KOKORO }}
           KOKORO_VOICE: ${{ vars.KOKORO_VOICE }}
+          KOKORO_VOICE_EN: ${{ vars.KOKORO_VOICE_EN }}
           INDICF5_REF_TEXT: ${{ vars.INDICF5_REF_TEXT }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           PARLER_SPEAKER: ${{ vars.PARLER_SPEAKER }}
