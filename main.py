@@ -103,6 +103,28 @@ def _thumb_path(result):
     return jpg
 
 
+SLOT_TIMES = {"morning": (8, 0), "quiz": (12, 0), "closing": (16, 0), "reel": (20, 0)}   # IST: the exact minute each post should go live
+
+
+def wait_for_slot_time(slot):
+    """Scheduled runs prepare the post early, then wait here so it goes live at the exact time. Manual test runs never wait."""
+    if os.environ.get("WAIT_FOR_SLOT") != "1" or slot not in SLOT_TIMES:
+        return
+    import time as _t
+    h, mi = SLOT_TIMES[slot]
+    now = get_ist_now()
+    target = now.replace(hour=h, minute=mi, second=0, microsecond=0) - __import__("datetime").timedelta(seconds=45)   # upload takes ~45 s
+    secs = (target - now).total_seconds()
+    if secs <= 0:
+        print(f"Slot time {h:02d}:{mi:02d} IST already passed - posting now.", flush=True)
+        return
+    if secs > 50 * 60:
+        print("Slot time is more than 50 minutes away - posting now.", flush=True)
+        return
+    print(f"Post is ready. Waiting {secs/60:.1f} minutes so it goes live at {h:02d}:{mi:02d} IST...", flush=True)
+    _t.sleep(secs)
+
+
 def run(slot, dry_run=False, demo=False):
     if slot == "voicetest_sarvam":   # a few Sarvam Hindi voices to compare (costs about Rs 1 per voice of your free credits). Never posts.
         import narrated_reel as N
@@ -206,6 +228,7 @@ def run(slot, dry_run=False, demo=False):
         print(f"\nDRY RUN ({why}) - not posting.\n--- Caption ---\n{content['caption']}")
         return
 
+    wait_for_slot_time(slot)
     try:
         post(result, content["caption"])
     except Exception as e:
