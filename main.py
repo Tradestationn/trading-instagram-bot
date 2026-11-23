@@ -111,13 +111,13 @@ def run(slot, dry_run=False, demo=False):
             os.environ["SARVAM_SPEAKER"] = spk
             N.build(os.path.join("generated", f"voicetest_sarvam_{spk}.mp4"), engine="sarvam")
         return
-    if slot == "voicetest_kokoro":   # free fast Hindi voice (Kokoro): 4 voices to compare, with Roman subtitles. Never posts.
+    if slot == "voicetest_kokoro":   # free fast English voice (Kokoro): 4 voices to compare. Never posts.
         import narrated_reel as N
-        from edu_scripts import SCRIPTS, SUBS
+        from edu_scripts import SCRIPTS_EN
         os.makedirs("generated", exist_ok=True)
-        sc = dict(SCRIPTS["SUPPORT IS A ZONE, NOT A LINE"]); sc["subs"] = SUBS["SUPPORT IS A ZONE, NOT A LINE"]
-        for v in ("hf_alpha", "hf_beta", "hm_omega", "hm_psi"):
-            os.environ["KOKORO_VOICE"] = v
+        sc = dict(SCRIPTS_EN["SUPPORT IS A ZONE, NOT A LINE"])
+        for v in ("af_heart", "af_bella", "am_michael", "am_fenrir"):
+            os.environ["KOKORO_VOICE_EN"] = v
             N.build(os.path.join("generated", f"voicetest_kokoro_{v}.mp4"), engine="kokoro", script=sc)
         return
     if slot == "voicetest_indicf5":   # free open-source Hindi voice (IndicF5) test. Never posts.

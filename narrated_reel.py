@@ -318,18 +318,23 @@ _KK = {}
 
 
 def _tts_kokoro(text, path):
-    """Kokoro-82M: free open-source Hindi voice, tiny and fast on CPU, no key / no reference clip needed."""
+    """Kokoro-82M: free open-source voice, tiny and fast on CPU, no key / no reference clip needed. English (default) or Hindi."""
     import time
     import numpy as np
     import soundfile as sf
-    if "pipe" not in _KK:
+    hindi = _is_hindi(text)
+    lang = "h" if hindi else "a"
+    if lang not in _KK:
         from kokoro import KPipeline
-        _KK["pipe"] = KPipeline(lang_code="h")
-    voice = os.environ.get("KOKORO_VOICE", "").strip() or "hf_alpha"
-    speed = float(os.environ.get("KOKORO_SPEED", "").strip() or 0.95)
+        _KK[lang] = KPipeline(lang_code=lang)
+    if hindi:
+        voice = os.environ.get("KOKORO_VOICE", "").strip() or "hf_alpha"
+    else:
+        voice = os.environ.get("KOKORO_VOICE_EN", "").strip() or "af_heart"
+    speed = float(os.environ.get("KOKORO_SPEED", "").strip() or (0.95 if hindi else 1.0))
     t0 = time.time()
     parts = []
-    for _gs, _ps, audio in _KK["pipe"](text.replace("।", ". "), voice=voice, speed=speed):
+    for _gs, _ps, audio in _KK[lang](text.replace("।", ". "), voice=voice, speed=speed):
         a = audio.detach().cpu().numpy() if hasattr(audio, "detach") else np.asarray(audio)
         parts.append(a.astype(np.float32))
         parts.append(np.zeros(int(24000 * 0.12), dtype=np.float32))
@@ -761,10 +766,15 @@ def build(out_path, engine="auto", script=ZONE_SCRIPT_HI, lesson=None, frames_at
 
 def render_edu(lesson_title, out_dir="generated", engine="auto"):
     """8 PM reel: Hindi narrated lesson. Returns (result dict, Hindi caption)."""
-    from edu_scripts import SCRIPTS, TAGS, SUBS
-    sc = dict(SCRIPTS[lesson_title])
-    if lesson_title in SUBS and len(SUBS[lesson_title]) == len(sc["scenes"]):
-        sc["subs"] = SUBS[lesson_title]
+    import edu_scripts as ES
+    if os.environ.get("LESSON_LANG", "en").strip().lower() == "hi":
+        SCRIPTS, TAGS = ES.SCRIPTS, ES.TAGS
+        sc = dict(SCRIPTS[lesson_title])
+        if lesson_title in ES.SUBS and len(ES.SUBS[lesson_title]) == len(sc["scenes"]):
+            sc["subs"] = ES.SUBS[lesson_title]
+    else:
+        SCRIPTS, TAGS = ES.SCRIPTS_EN, ES.TAGS_EN
+        sc = dict(SCRIPTS[lesson_title])
     own_file = find_own_voice(lesson_title)
     if own_file and engine not in ("silent",):
         sc["voice_file"] = own_file
