@@ -217,6 +217,11 @@ def run(slot, dry_run=False, demo=False):
             result = None
     if result is None:
         result = render_slot(slot, data, content)
+    try:
+        from hook_engine import add_hook
+        result = add_hook(slot, data, content, result)     # 2-second hook card in front of the reel + cover image
+    except Exception as e:
+        print(f"Hook skipped ({type(e).__name__}: {e})")
     print(f"Rendered {result['type']}: {result['path']}")
 
     with open(os.path.join("generated", f"{slot}_caption.txt"), "w", encoding="utf-8") as f:
