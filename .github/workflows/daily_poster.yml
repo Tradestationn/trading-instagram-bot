@@ -13,21 +13,21 @@ on:
     - cron: '30 2 * * *'
     - cron: '50 2 * * *'
     - cron: '20 3 * * *'
-    # 12:00 IST Quiz
-    - cron: '5 6 * * *'
-    - cron: '30 6 * * *'
-    - cron: '50 6 * * *'
-    - cron: '20 7 * * *'
+    # 12:00 IST Quiz  (paused for now - re-enable by removing 'PAUSED - ' in front of each line)
+    # PAUSED - cron: '5 6 * * *'
+    # PAUSED - cron: '30 6 * * *'
+    # PAUSED - cron: '50 6 * * *'
+    # PAUSED - cron: '20 7 * * *'
     # 16:00 IST Market Closing
     - cron: '5 10 * * *'
     - cron: '30 10 * * *'
     - cron: '50 10 * * *'
     - cron: '20 11 * * *'
-    # 20:00 IST Educational Reel
-    - cron: '5 14 * * *'
-    - cron: '30 14 * * *'
-    - cron: '50 14 * * *'
-    - cron: '20 15 * * *'
+    # 20:00 IST Educational Reel  (paused for now - re-enable by removing 'PAUSED - ' in front of each line)
+    # PAUSED - cron: '5 14 * * *'
+    # PAUSED - cron: '30 14 * * *'
+    # PAUSED - cron: '50 14 * * *'
+    # PAUSED - cron: '20 15 * * *'
 
   workflow_dispatch:
     inputs:
@@ -93,23 +93,34 @@ jobs:
           path: posted.txt
           key: posted-${{ env.SLOT }}-${{ env.TODAY }}
 
+      - name: Instagram cooldown today?
+        id: ig
+        uses: actions/cache/restore@v4
+        with:
+          path: igblock.txt
+          key: igblock-${{ env.TODAY }}
+
+      - name: Cooldown notice
+        if: env.MANUAL != '1' && steps.ig.outputs.cache-hit == 'true'
+        run: echo "Instagram asked us to slow down earlier today - not trying again until tomorrow (trying again makes the block longer)."
+
       - name: Skip notice
         if: env.MANUAL != '1' && steps.done.outputs.cache-hit == 'true'
         run: echo "Slot ${{ env.SLOT }} was already posted today - nothing to do."
 
       - name: Checkout Repository
-        if: env.MANUAL == '1' || steps.done.outputs.cache-hit != 'true'
+        if: env.MANUAL == '1' || (steps.done.outputs.cache-hit != 'true' && steps.ig.outputs.cache-hit != 'true')
         uses: actions/checkout@v4
 
       - name: Set up Python 3.11
-        if: env.MANUAL == '1' || steps.done.outputs.cache-hit != 'true'
+        if: env.MANUAL == '1' || (steps.done.outputs.cache-hit != 'true' && steps.ig.outputs.cache-hit != 'true')
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
           cache: 'pip'
 
       - name: Install System Dependencies & Fonts
-        if: env.MANUAL == '1' || steps.done.outputs.cache-hit != 'true'
+        if: env.MANUAL == '1' || (steps.done.outputs.cache-hit != 'true' && steps.ig.outputs.cache-hit != 'true')
         run: |
           sudo apt-get update
           sudo apt-get install -y fonts-dejavu-core fonts-liberation fonts-noto-core ffmpeg
@@ -174,7 +185,7 @@ jobs:
           python -c "import torch, torchaudio; print('torch', torch.__version__, 'torchaudio', torchaudio.__version__)"
 
       - name: Install Python Dependencies
-        if: env.MANUAL == '1' || steps.done.outputs.cache-hit != 'true'
+        if: env.MANUAL == '1' || (steps.done.outputs.cache-hit != 'true' && steps.ig.outputs.cache-hit != 'true')
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
@@ -189,7 +200,7 @@ jobs:
           restore-keys: indicf5-voice-v1-
 
       - name: Generate & Publish to Instagram
-        if: env.MANUAL == '1' || steps.done.outputs.cache-hit != 'true'
+        if: env.MANUAL == '1' || (steps.done.outputs.cache-hit != 'true' && steps.ig.outputs.cache-hit != 'true')
         env:
           PYTHONUNBUFFERED: "1"
           WAIT_FOR_SLOT: ${{ env.MANUAL != '1' && '1' || '0' }}
@@ -224,15 +235,22 @@ jobs:
           key: indicf5-voice-v1-${{ github.run_id }}
 
       - name: Remember that this slot is done for today
-        if: env.MANUAL != '1' && steps.done.outputs.cache-hit != 'true'
+        if: env.MANUAL != '1' && (steps.done.outputs.cache-hit != 'true' && steps.ig.outputs.cache-hit != 'true')
         run: echo "${{ env.SLOT }} ${{ env.TODAY }}" > posted.txt
 
       - name: Save "already posted" marker
-        if: env.MANUAL != '1' && steps.done.outputs.cache-hit != 'true'
+        if: env.MANUAL != '1' && (steps.done.outputs.cache-hit != 'true' && steps.ig.outputs.cache-hit != 'true')
         uses: actions/cache/save@v4
         with:
           path: posted.txt
           key: posted-${{ env.SLOT }}-${{ env.TODAY }}
+
+      - name: Save Instagram cooldown (if Instagram said "too many requests")
+        if: always() && env.MANUAL != '1' && hashFiles('igblock.txt') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: igblock.txt
+          key: igblock-${{ env.TODAY }}
 
       - name: Upload Generated Files as Artifact (Backup)
         if: always() && hashFiles('generated/**') != ''
