@@ -238,6 +238,11 @@ def run(slot, dry_run=False, demo=False):
         post(result, content["caption"])
     except Exception as e:
         print(f"\nERROR during Instagram upload: {e}")
+        low = str(e).lower() + " " + repr(e).lower()
+        if any(k in low for k in ("429", "too many requests", "wait a few minutes", "feedback_required", "limit how often", "try again later")):
+            with open("igblock.txt", "w") as bf:                  # tells the workflow: no more tries today
+                bf.write("Instagram rate limit\n")
+            print("Instagram is limiting the account. Stopping for today - the bot will NOT retry until tomorrow.")
         sys.exit(1)
 
 
