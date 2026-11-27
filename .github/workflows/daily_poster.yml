@@ -13,21 +13,21 @@ on:
     - cron: '30 2 * * *'
     - cron: '50 2 * * *'
     - cron: '20 3 * * *'
-    # 12:00 IST Quiz  (paused for now - re-enable by removing 'PAUSED - ' in front of each line)
-    # PAUSED - cron: '5 6 * * *'
-    # PAUSED - cron: '30 6 * * *'
-    # PAUSED - cron: '50 6 * * *'
-    # PAUSED - cron: '20 7 * * *'
+    # 12:00 IST Quiz 
+    - cron: '5 6 * * *'
+    - cron: '30 6 * * *'
+    - cron: '50 6 * * *'
+    - cron: '20 7 * * *'
     # 16:00 IST Market Closing
     - cron: '5 10 * * *'
     - cron: '30 10 * * *'
     - cron: '50 10 * * *'
     - cron: '20 11 * * *'
-    # 20:00 IST Educational Reel  (paused for now - re-enable by removing 'PAUSED - ' in front of each line)
-    # PAUSED - cron: '5 14 * * *'
-    # PAUSED - cron: '30 14 * * *'
-    # PAUSED - cron: '50 14 * * *'
-    # PAUSED - cron: '20 15 * * *'
+    # 20:00 IST Educational Reel 
+    - cron: '5 14 * * *'
+    - cron: '30 14 * * *'
+    - cron: '50 14 * * *'
+    - cron: '20 15 * * *'
 
   workflow_dispatch:
     inputs:
