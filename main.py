@@ -222,6 +222,11 @@ def run(slot, dry_run=False, demo=False):
         result = add_hook(slot, data, content, result)     # 2-second hook card in front of the reel + cover image
     except Exception as e:
         print(f"Hook skipped ({type(e).__name__}: {e})")
+    try:
+        from caption_polish import polish
+        content["caption"] = polish(slot, content["caption"])      # short body, one question, max 8 hashtags
+    except Exception as e:
+        print(f"Caption polish skipped ({type(e).__name__}: {e})")
     print(f"Rendered {result['type']}: {result['path']}")
 
     with open(os.path.join("generated", f"{slot}_caption.txt"), "w", encoding="utf-8") as f:
