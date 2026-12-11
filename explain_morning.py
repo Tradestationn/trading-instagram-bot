@@ -166,8 +166,28 @@ def _gemini_pcm(text):
             "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}}}
     r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", params={"key": key}, json=body, timeout=180)
     if r.status_code != 200: raise RuntimeError(f"Gemini TTS HTTP {r.status_code}: {r.text[:200]}")
-    parts = r.json()["candidates"][0]["content"]["parts"]
-    return base64.b64decode(next(p["inlineData"]["data"] for p in parts if "inlineData" in p))
+    js = r.json()
+    try: parts = js["candidates"][0]["content"]["parts"]
+    except Exception: raise RuntimeError(f"Gemini TTS gave no audio: {str(js)[:300]}")
+    il = next((p["inlineData"] for p in parts if "inlineData" in p), None)
+    if not il: raise RuntimeError(f"Gemini TTS gave no audio: {str(parts)[:300]}")
+    raw = base64.b64decode(il["data"]); mime = (il.get("mimeType") or "").lower()
+    print(f"Gemini audio: mime={mime!r} bytes={len(raw)}")
+    if raw[:4] == b"RIFF" or raw[:3] == b"ID3" or "wav" in mime or "mp3" in mime or "mpeg" in mime or "ogg" in mime or "opus" in mime:
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            src = os.path.join(td, "in.bin"); open(src, "wb").write(raw)
+            raw = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-f", "s16le", "-ac", "1", "-ar", "24000", "-"], capture_output=True, check=True).stdout
+    else:
+        m = re.search(r"rate=(\d+)", mime)
+        if m and int(m.group(1)) != 24000:
+            raw = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "s16le", "-ar", m.group(1), "-ac", "1", "-i", "-", "-f", "s16le", "-ar", "24000", "-ac", "1", "-"], input=raw, capture_output=True, check=True).stdout
+    import array
+    a = array.array("h"); a.frombytes(raw[: len(raw) // 2 * 2])
+    peak = max((abs(x) for x in a[::7]), default=0); secs = len(raw) / 48000.0
+    print(f"Gemini audio decoded: {secs:.1f}s, peak {peak}")
+    if secs < 2 or peak < 400: raise RuntimeError(f"Gemini audio looks empty ({secs:.1f}s, peak {peak})")
+    return raw
 
 def split_pcm(pcm, texts, rate=24000):
     """Cut ONE long voice take into scenes: find the quiet gaps, then for each scene boundary pick the longest gap near where it should be (by text length)."""
