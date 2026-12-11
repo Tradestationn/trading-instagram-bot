@@ -74,10 +74,14 @@ function sSm(t,sd){tx('SECTOR MOVES',540,270,60,INK,'center',900);tx('How sector
 function sMov(t,sd){tx('STOCK MOVERS',540,270,60,INK,'center',900);tx('Biggest moves in the Nifty 50',540,330,34,MUT,'center',700);
  [[D.gain,'TOP GAINERS',GR,380],[D.lose,'TOP LOSERS',RD,940]].forEach(([L,lab,c,y0],k)=>{card(50,y0,980,520);pill(lab,90,y0+70,34,c+'22',c);L.slice(0,3).forEach((q,i)=>{const p=bk((t-.3-k*2-i*.4)/.5);if(p<=0)return;const y=y0+110+i*130;x.save();x.globalAlpha=cl(p*2);x.translate((1-cl(p))*-500,0);
   rr(90,y,900,112,26,c+'14');tx(q.name,120,y+72,46,INK,'left',900);pill((k?'▼ ':'▲ ')+q.pct.replace(/[+-]/,''),960,y+66,38,c+'22',c,'right');x.restore()})})}
-function sBrd(t,sd){tx('MARKET BREADTH',540,270,60,INK,'center',900);tx('How many stocks rose vs fell',540,330,34,MUT,'center',700);const b=D.breadth||{adv:0,dec:0,total:50},tot=Math.max(1,b.adv+b.dec);const w=ez((t-.4)/1);
- card(50,420,980,560,36);tx(String(Math.round(b.adv*w)),270,700,170,GR,'center',900);tx('ADVANCED',270,770,38,GR,'center',900);tx(String(Math.round(b.dec*w)),810,700,170,RD,'center',900);tx('DECLINED',810,770,38,RD,'center',900);
- rr(90,830,900,60,30,RD+'55');rr(90,830,900*b.adv/tot*w,60,30,GR);
- if(D.vix&&D.vix.price){const p=ez((t-1.6)/.5);x.globalAlpha=p;card(50,1040,980,300);tx('INDIA VIX',90,1120,40,MUT,'left',800);tx(D.vix.price,90,1250,110,INK,'left',900);const c=nm(D.vix.pct)>=0?RD:GR;pill((nm(D.vix.pct)>=0?'▲ ':'▼ ')+D.vix.pct.replace('+','').replace('-',''),990,1230,44,c+'22',c,'right');tx('Fear gauge: higher = bigger swings expected',90,1310,28,MUT,'left',700);x.globalAlpha=1}}
+function sBrd(t,sd){tx('MARKET BREADTH',540,270,60,INK,'center',900);tx('Stocks rose vs fell, and who bought',540,330,34,MUT,'center',700);const b=D.breadth||{adv:0,dec:0,total:50},tot=Math.max(1,b.adv+b.dec);const w=ez((t-.4)/1);
+ card(50,380,980,400,36);tx(String(Math.round(b.adv*w)),270,570,140,GR,'center',900);tx('ADVANCED',270,630,34,GR,'center',900);tx(String(Math.round(b.dec*w)),810,570,140,RD,'center',900);tx('DECLINED',810,630,34,RD,'center',900);
+ rr(90,680,900,56,28,RD+'55');rr(90,680,900*b.adv/tot*w,56,28,GR);
+ const T0=Math.min(3.2,sd*.3);if(t>T0){const f=D.fii!=null&&String(D.fii)!=='0',fv=nm(D.fii),dv=nm(D.dii),mx=Math.max(Math.abs(fv),Math.abs(dv),1),q=ez((t-T0)/.6);
+  x.globalAlpha=q;tx('WHO BOUGHT? WHO SOLD?',540,850,40,INK,'center',900);x.globalAlpha=1;
+  [['FII','Foreign investors',fv,0],['DII','Domestic institutions',dv,1]].forEach(r=>{const p=bk((t-T0-.3-r[3]*.6)/.5);if(p<=0)return;const y=875+r[3]*295,v=r[2],c=v>=0?GR:RD;x.save();x.globalAlpha=cl(p*2);x.translate((1-cl(p))*(r[3]?500:-500),0);card(50,y,980,270,36,c);
+   x.fillStyle=c+'22';x.beginPath();x.arc(150,y+90,58,0,7);x.fill();tx(r[0],150,y+106,42,c,'center',900);tx(r[1],240,y+72,36,MUT,'left',800);pill(v>=0?'▲ NET BOUGHT':'▼ NET SOLD',240,y+135,34,c+'22',c);
+   tx('₹'+fm(Math.abs(v)*ez((t-T0-.5-r[3]*.6)/1),0)+' Cr',990,y+135,52,INK,'right',900);const bw=Math.max(30,880*Math.abs(v)/mx)*ez((t-T0-.6-r[3]*.6)/1);rr(90,y+195,880,32,16,LINE);rr(90,y+195,bw,32,16,c);x.restore()})}}
 function sQT(t,sd){const q=bk(t/.6);x.save();x.globalAlpha=cl(q*2);x.translate(540,640);x.scale(.8+.2*cl(q),.8+.2*cl(q));tx('TRADING',0,0,120,INK,'center',900);tx('QUIZ',0,150,190,BL,'center',900);x.restore();x.globalAlpha=1;
  x.globalAlpha=ez((t-.8)/.5);tx('Test your trading IQ',540,1000,56,MUT,'center',700);const p=bk((t-1.2)/.5);x.globalAlpha=cl(p*2);pill('Can you get it right?',540,1150,44,GD+'33',INK,'center');x.globalAlpha=1}
 function wrap(s,n){const w=s.split(' '),L=[''];w.forEach(a=>{if((L[L.length-1]+' '+a).trim().length>n)L.push(a);else L[L.length-1]=(L[L.length-1]+' '+a).trim()});return L}
