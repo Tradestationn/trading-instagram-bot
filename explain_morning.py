@@ -143,8 +143,8 @@ def tts_gemini(text, idx, outdir):
     if not key: raise RuntimeError("no GEMINI_API_KEY")
     model = os.environ.get("GEMINI_TTS_MODEL", "").strip() or "gemini-3.8-flash-tts"
     voice = os.environ.get("GEMINI_VOICE", "").strip() or "Alnilam"
-    style = os.environ.get("GEMINI_STYLE", "").strip() or "Say in a calm, clear, friendly voice, like a finance news host, at a natural pace"
-    body = {"contents": [{"parts": [{"text": f"{style}: {text}"}]}],
+    style = os.environ.get("GEMINI_STYLE", "").strip()
+    body = {"contents": [{"parts": [{"text": (f"{style}: {text}" if style else text)}]}],
             "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}}}
     r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", params={"key": key}, json=body, timeout=120)
     if r.status_code != 200: raise RuntimeError(f"Gemini TTS HTTP {r.status_code}: {r.text[:200]}")
@@ -161,8 +161,8 @@ def _gemini_pcm(text):
     if not key: raise RuntimeError("no GEMINI_API_KEY")
     model = os.environ.get("GEMINI_TTS_MODEL", "").strip() or "gemini-3.8-flash-tts"
     voice = os.environ.get("GEMINI_VOICE", "").strip() or "Alnilam"
-    style = os.environ.get("GEMINI_STYLE", "").strip() or "Say in a calm, clear, friendly voice, like a finance news host, at a natural pace, with a short pause between paragraphs"
-    body = {"contents": [{"parts": [{"text": f"{style}:\n\n{text}"}]}],
+    style = os.environ.get("GEMINI_STYLE", "").strip()      # empty by default: the model READS any extra words aloud, so nothing is added to the script
+    body = {"contents": [{"parts": [{"text": (f"{style}: {text}" if style else text)}]}],
             "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}}}
     r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", params={"key": key}, json=body, timeout=180)
     if r.status_code != 200: raise RuntimeError(f"Gemini TTS HTTP {r.status_code}: {r.text[:200]}")
@@ -230,9 +230,31 @@ def tts_gemini_batch(S, outdir):
         res.append((path, len(seg) / 48000.0))
     return res
 
+
+_H = ("शून्य एक दो तीन चार पाँच छह सात आठ नौ दस ग्यारह बारह तेरह चौदह पंद्रह सोलह सत्रह अठारह उन्नीस बीस इक्कीस बाईस तेईस चौबीस पच्चीस छब्बीस सत्ताईस अट्ठाईस उनतीस तीस इकतीस बत्तीस तैंतीस चौंतीस पैंतीस छत्तीस सैंतीस अड़तीस उनतालीस चालीस इकतालीस बयालीस तैंतालीस चौवालीस पैंतालीस छियालीस सैंतालीस अड़तालीस उनचास पचास इक्यावन बावन तिरपन चौवन पचपन छप्पन सत्तावन अट्ठावन उनसठ साठ इकसठ बासठ तिरसठ चौंसठ पैंसठ छियासठ सड़सठ अड़सठ उनहत्तर सत्तर इकहत्तर बहत्तर तिहत्तर चौहत्तर पचहत्तर छिहत्तर सतहत्तर अठहत्तर उनासी अस्सी इक्यासी बयासी तिरासी चौरासी पचासी छियासी सत्तासी अट्ठासी नवासी नब्बे इक्यानवे बानवे तिरानवे चौरानवे पंचानवे छियानवे सत्तानवे अट्ठानवे निन्यानवे").split()
+def hindi_int(v):
+    v = int(v)
+    if v < 100: return _H[v]
+    out = []
+    for div, name in ((10**7, "करोड़"), (10**5, "लाख"), (1000, "हज़ार"), (100, "सौ")):
+        q, v = divmod(v, div)
+        if q: out.append((hindi_int(q) + " " + name))
+    if v: out.append(_H[v])
+    return " ".join(out)
+def hindi_numbers(text):
+    """'25160.25 पर' -> 'पच्चीस हज़ार एक सौ साठ दशमलव दो पाँच पर'. Only for Devanagari voice text."""
+    if not re.search(r"[\u0900-\u097F]", text): return text
+    def f(m):
+        raw = m.group(0).replace(",", ""); 
+        if "." in raw:
+            a, b = raw.split("."); return hindi_int(a or 0) + " दशमलव " + " ".join(_H[int(c)] for c in b)
+        return hindi_int(raw)
+    return re.sub(r"\d[\d,]*(?:\.\d+)?", f, text)
+
 def synth_all(S, out, engine):
     """Returns [(path, duration)], voice name. Gemini first (when a key exists), else / on any failure the free Edge voice for ALL scenes (never mix two voices)."""
     import time, narrated_reel as N
+    S = [(r[0], hindi_numbers(r[1])) + tuple(r[2:]) for r in S]
     if engine in ("gemini", "auto") and os.environ.get("GEMINI_API_KEY", "").strip():
         try:
             if os.environ.get("GEMINI_MODE", "batch").strip() == "scene":
