@@ -43,6 +43,7 @@ on:
           - reel
           - reel_kokoro
           - voicetest_kokoro
+          - voicetest_gemini
       timed:
         description: 'Only for the outside timer (cron-job.org). Leave OFF when testing by hand.'
         required: false
@@ -213,6 +214,10 @@ jobs:
           GOOGLE_TTS_VOICE: ${{ secrets.GOOGLE_TTS_VOICE }}
           USE_PARLER: ${{ vars.USE_PARLER }}
           SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_VOICE: ${{ vars.GEMINI_VOICE }}
+          GEMINI_TTS_MODEL: ${{ vars.GEMINI_TTS_MODEL }}
+          XPLAIN_LANG: ${{ vars.XPLAIN_LANG }}
           SARVAM_SPEAKER: ${{ vars.SARVAM_SPEAKER }}
           SARVAM_MODEL: ${{ vars.SARVAM_MODEL }}
           SARVAM_PACE: ${{ vars.SARVAM_PACE }}
