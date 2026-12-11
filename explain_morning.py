@@ -108,7 +108,7 @@ def scenes_hi(d):
     f = d.get("fii_dii") or {}
     if ok(f.get("fii")) and ok(f.get("dii")):
         fb, db = n(f["fii"]) >= 0, n(f["dii"]) >= 0
-        S.append(("fii", f"विदेशी निवेशकों ने {abs(round(n(f['fii'])))} करोड़ रुपये की {'खरीदारी' if fb else 'बिकवाली'} की, और घरेलू संस्थाओं ने {abs(round(n(f['dii'])))} करोड़ की {'खरीदारी' if db else 'बिकवाली'}।", ["fii", "dii"],
+        S.append(("fii", f"एफ़आईआई ने {abs(round(n(f['fii'])))} करोड़ रुपये की {'खरीदारी' if fb else 'बिकवाली'} की, और डीआईआई ने {abs(round(n(f['dii'])))} करोड़ की {'खरीदारी' if db else 'बिकवाली'}।", ["fii", "dii"],
                   f"FII ne {abs(round(n(f['fii'])))} crore ki {'kharidari' if fb else 'bikwali'} ki, aur DII ne {abs(round(n(f['dii'])))} crore ki {'kharidari' if db else 'bikwali'}."))
     G = glob_rows(d)
     if G:
