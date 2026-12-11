@@ -142,6 +142,21 @@ def run(slot, dry_run=False, demo=False):
             os.environ["KOKORO_VOICE_EN"] = v
             N.build(os.path.join("generated", f"voicetest_kokoro_{v}.mp4"), engine="kokoro", script=sc)
         return
+    if slot.startswith("preview_"):   # new-format reel with SAMPLE numbers and the Gemini voice (1 request each; falls back to Edge). Never posts.
+        import shutil
+        from data_fetcher import _demo_data
+        os.makedirs("generated", exist_ok=True)
+        d = _demo_data(); w = slot[len("preview_"):]; eng = os.environ.get("PREVIEW_VOICE", "auto")
+        if w == "morning":
+            from explain_morning import render_morning; r = render_morning(d, engine=eng)
+        elif w == "closing":
+            from explain_more import render_closing; r = render_closing(d, engine=eng)
+        elif w == "quiz":
+            from explain_more import render_quiz; from content_engine import TRADING_QUIZZES; r = render_quiz(d, TRADING_QUIZZES[0], engine=eng)
+        else:
+            from explain_more import render_lesson; r = render_lesson(d, "RELIANCE EXPLAINED" if w == "reel" else "BREAKOUT OR TRAP?", engine=eng)
+        shutil.copy(r["path"], os.path.join("generated", f"{slot}.mp4"))
+        return
     if slot == "voicetest_gemini":   # Gemini (Google AI Studio) Hindi voice on the morning reel, with demo numbers. Never posts. Uses ~8 of the ~10 free daily requests.
         import shutil
         from data_fetcher import _demo_data
@@ -296,7 +311,7 @@ def run(slot, dry_run=False, demo=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--slot", choices=["morning", "quiz", "closing", "reel", "voicetest", "voicetest_parler", "voicetest_indicf5", "voicetest_sarvam", "voicetest_kokoro", "voicetest_gemini"], default="morning")
+    parser.add_argument("--slot", choices=["morning", "quiz", "closing", "reel", "voicetest", "voicetest_parler", "voicetest_indicf5", "voicetest_sarvam", "voicetest_kokoro", "voicetest_gemini", "preview_morning", "preview_quiz", "preview_closing", "preview_reel", "preview_weekend_reel"], default="morning")
     parser.add_argument("--dry-run", action="store_true", help="render only, never post")
     parser.add_argument("--demo", action="store_true", help="use sample numbers (never posts)")
     args = parser.parse_args()
