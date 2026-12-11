@@ -125,6 +125,20 @@ def wait_for_slot_time(slot):
     _t.sleep(secs)
 
 
+def _preview(slot, w, d, eng):
+    import shutil
+    if w == "morning":
+        from explain_morning import render_morning; r = render_morning(d, engine=eng)
+    elif w == "closing":
+        from explain_more import render_closing; r = render_closing(d, engine=eng)
+    elif w == "quiz":
+        from explain_more import render_quiz; from content_engine import TRADING_QUIZZES; r = render_quiz(d, TRADING_QUIZZES[0], engine=eng)
+    else:
+        from explain_more import render_lesson; r = render_lesson(d, "RELIANCE EXPLAINED" if w == "reel" else "BREAKOUT OR TRAP?", engine=eng)
+    shutil.copy(r["path"], os.path.join("generated", f"{slot}.mp4"))
+    return r
+
+
 def run(slot, dry_run=False, demo=False):
     if slot == "voicetest_sarvam":   # a few Sarvam Hindi voices to compare (costs about Rs 1 per voice of your free credits). Never posts.
         import narrated_reel as N
@@ -147,16 +161,15 @@ def run(slot, dry_run=False, demo=False):
         from data_fetcher import _demo_data
         os.makedirs("generated", exist_ok=True)
         d = _demo_data(); w = slot[len("preview_"):]; eng = os.environ.get("PREVIEW_VOICE", "auto")
-        if w == "morning":
-            from explain_morning import render_morning; r = render_morning(d, engine=eng)
-        elif w == "closing":
-            from explain_more import render_closing; r = render_closing(d, engine=eng)
-        elif w == "quiz":
-            from explain_more import render_quiz; from content_engine import TRADING_QUIZZES; r = render_quiz(d, TRADING_QUIZZES[0], engine=eng)
-        else:
-            from explain_more import render_lesson; r = render_lesson(d, "RELIANCE EXPLAINED" if w == "reel" else "BREAKOUT OR TRAP?", engine=eng)
-        shutil.copy(r["path"], os.path.join("generated", f"{slot}.mp4"))
-        return
+        class _Tee:      # also keep everything printed in generated/preview_log.txt, so it can be read from the downloaded artifact
+            def __init__(s, f): s.f, s.o = f, sys.stdout
+            def write(s, t): s.o.write(t); s.f.write(t); s.f.flush()
+            def flush(s): s.o.flush()
+        _lf = open(os.path.join("generated", "preview_log.txt"), "w", encoding="utf-8"); sys.stdout = _Tee(_lf)
+        try:
+            return _preview(slot, w, d, eng)
+        finally:
+            sys.stdout = sys.stdout.o; _lf.close()
     if slot == "voicetest_gemini":   # Gemini (Google AI Studio) Hindi voice on the morning reel, with demo numbers. Never posts. Uses ~8 of the ~10 free daily requests.
         import shutil
         from data_fetcher import _demo_data
