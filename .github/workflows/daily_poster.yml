@@ -44,6 +44,11 @@ on:
           - reel_kokoro
           - voicetest_kokoro
           - voicetest_gemini
+          - preview_morning
+          - preview_quiz
+          - preview_closing
+          - preview_reel
+          - preview_weekend_reel
       timed:
         description: 'Only for the outside timer (cron-job.org). Leave OFF when testing by hand.'
         required: false
