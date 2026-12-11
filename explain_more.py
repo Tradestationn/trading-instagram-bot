@@ -73,7 +73,7 @@ def closing_scenes(d):
         t_ = f"आज {b['adv']} शेयर बढ़े और {b['dec']} गिरे।"; c_ = f"Aaj {b['adv']} shares badhe aur {b['dec']} gire."
         if ok(f.get("fii")) and ok(f.get("dii")):
             fb, db = n(f["fii"]) >= 0, n(f["dii"]) >= 0
-            t_ += f" विदेशी निवेशकों ने {abs(round(n(f['fii'])))} करोड़ की {'खरीदारी' if fb else 'बिकवाली'} की, और घरेलू संस्थाओं ने {abs(round(n(f['dii'])))} करोड़ की {'खरीदारी' if db else 'बिकवाली'}।"
+            t_ += f" एफ़आईआई ने {abs(round(n(f['fii'])))} करोड़ की {'खरीदारी' if fb else 'बिकवाली'} की, और डीआईआई ने {abs(round(n(f['dii'])))} करोड़ की {'खरीदारी' if db else 'बिकवाली'}।"
             c_ += f" FII ne {abs(round(n(f['fii'])))} crore ki {'kharidari' if fb else 'bikwali'} ki, aur DII ne {abs(round(n(f['dii'])))} crore ki {'kharidari' if db else 'bikwali'}."
         S.append(("brd", t_, ["badhe", "gire"], c_))
     L = d.get("nifty_levels") or {}
