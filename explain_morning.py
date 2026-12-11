@@ -1,0 +1,279 @@
+"""Morning reel, 'explained one point at a time' style: light theme, animated cards, spoken line + highlighted caption per scene.
+    python explain_morning.py [--demo] [--engine silent|kokoro|auto]
+Uses the same data as the existing morning post. Anything missing is skipped (never invented)."""
+import os, re, sys, json, shutil, subprocess
+HERE = os.path.dirname(os.path.abspath(__file__)); FPS = 24
+def n(s): return float(re.sub(r"[^0-9.\-]", "", str(s)) or 0)
+def say(s):  # '25,044.65' -> '25045' for the voice
+    return f"{int(n(s) + 0.5):d}"
+def ok(v): return bool(v) and str(v).strip() not in ("", "—", "-")
+
+def nice(nm_):
+    return {"PSU BANK": "PSU Bank", "IT": "IT", "FMCG": "FMCG"}.get(nm_.upper(), nm_.title())
+def spoken(nm_):
+    return nice(nm_).replace("PSU", "P S U").replace("FMCG", "F M C G").replace("IT", "I T") if nice(nm_) in ("PSU Bank", "IT", "FMCG") else nice(nm_)
+def usdinr():
+    try:
+        import yfinance as yf
+        h = yf.Ticker("INR=X").history(period="5d")["Close"].dropna()
+        return float(h.iloc[-1]) if len(h) else None
+    except Exception as e:
+        print("USDINR not available:", e); return None
+def glob_rows(d):
+    """US market + crude + gold + silver in INR. A row is skipped when its data (or the USD/INR rate) is missing."""
+    rows = []
+    for c in (d.get("global_cues") or []):
+        if "US" in c["name"]:
+            rows.append(dict(icon="🇺🇸", name="US Markets", val=c["val"], sub="Overnight close", chip=c["val"], cls=c["cls"], k="us")); break
+    fx = d.get("usdinr") or (usdinr() if d.get("is_live") else 90.0)
+    for c in (d.get("commodities") or []):
+        nm_ = c["name"].upper(); pct = c.get("pct", 0) or 0; usd = n(c["price"])
+        if fx is None or not usd: continue
+        if "GOLD" in nm_: rows.append(dict(icon="🥇", name="Gold", val=f"₹{usd*fx/31.1035*10:,.0f}", sub="per 10 g · world price in INR (before duty and GST)", chip=f"{pct:+.2f}%", cls="up" if pct >= 0 else "dn", k="gold"))
+        elif "SILVER" in nm_: rows.append(dict(icon="🥈", name="Silver", val=f"₹{usd*fx/31.1035*1000:,.0f}", sub="per kg · world price in INR (before duty and GST)", chip=f"{pct:+.2f}%", cls="up" if pct >= 0 else "dn", k="silver"))
+        elif "CRUDE" in nm_: rows.append(dict(icon="🛢️", name="Crude Oil", val=f"₹{usd*fx:,.0f}", sub="per barrel · world price in INR", chip=f"{pct:+.2f}%", cls="up" if pct >= 0 else "dn", k="crude"))
+    order = {"us": 0, "crude": 1, "gold": 2, "silver": 3}
+    return sorted(rows, key=lambda r: order[r["k"]])
+def glob_voice(G):
+    bits = []
+    for r in G:
+        if r["k"] == "us": bits.append(f"US markets {'rose' if r['cls']=='up' else 'fell'} overnight")
+        elif r["k"] == "crude": bits.append(f"crude oil is {say(r['val'])} rupees a barrel")
+        elif r["k"] == "gold": bits.append(f"gold is {say(r['val'])} rupees per ten grams")
+        elif r["k"] == "silver": bits.append(f"and silver is {say(r['val'])} rupees per kilo")
+    return "Overnight: " + ", ".join(bits).replace(", and silver", ", and silver") + "."
+def get_candles(d):
+    """Daily candles (last 12 sessions) for Nifty, Bank Nifty, Sensex. Live: real OHLC from yfinance. Demo: built from the demo closes (labelled demo)."""
+    out = {}
+    if d.get("is_live"):
+        try:
+            import yfinance as yf
+            for k, sym in (("nifty", "^NSEI"), ("banknifty", "^NSEBANK"), ("sensex", "^BSESN")):
+                h = yf.Ticker(sym).history(period="1mo").dropna().tail(12)
+                if len(h) >= 5: out[k] = [[float(r.Open), float(r.High), float(r.Low), float(r.Close)] for r in h.itertuples()]
+        except Exception as e:
+            print("Candles not available, using line charts:", e)
+        return out
+    for k, ser in (d.get("index_series") or {}).items():
+        C = []
+        for i in range(1, len(ser)):
+            o, c = ser[i - 1], ser[i]; C.append([o, max(o, c) * 1.0012, min(o, c) * 0.9988, c])
+        out[k] = C
+    return out
+
+def scenes(d):
+    S, nf = [], d["nifty"]; up = n(nf["pct"]) >= 0; pc = abs(n(nf["pct"]))
+    gh = d.get("gift_nifty") or {}
+    if ok(gh.get("price")):
+        S.append(("hook", f"Gift Nifty is at {say(gh['price'])}. So, what should you plan for today?", ["gift", "nifty", "plan"]))
+    else:
+        S.append(("hook", f"Nifty closed {'up' if up else 'down'} {pc:.2f} percent yesterday. So, what should you plan for today?", ["nifty", "closed", "plan"]))
+    S.append(("idx", f"Nifty ended at {say(nf['price'])}. Bank Nifty at {say(d['banknifty']['price'])}, and Sensex at {say(d['sensex']['price'])}.", ["nifty", "sensex"]))
+    f = d.get("fii_dii") or {}
+    if ok(f.get("fii")) and ok(f.get("dii")):
+        S.append(("fii", f"Foreign investors net {'bought' if n(f['fii'])>=0 else 'sold'} {abs(round(n(f['fii'])))} crore rupees, and domestic funds net {'bought' if n(f['dii'])>=0 else 'sold'} {abs(round(n(f['dii'])))} crore.", ["foreign", "domestic"]))
+    G = glob_rows(d)
+    if G:
+        S.append(("glob", glob_voice(G), ["rose", "fell", "crude", "gold", "silver"]))
+    ws = d.get("watch_sectors") or []
+    if ws:
+        upn = [w["name"] for w in ws if w.get("tone") == "up"][:2]; dnn = [w["name"] for w in ws if w.get("tone") != "up"][:2]
+        sp = lambda l: " and ".join(spoken(x) for x in l); cp = lambda l: " and ".join(nice(x) for x in l)
+        pv, pc_ = [], []
+        if upn: pv.append(sp(upn) + " showed strength"); pc_.append(cp(upn) + " showed strength")
+        if dnn: pv.append(sp(dnn) + " showed weakness"); pc_.append(cp(dnn) + " showed weakness")
+        S.append(("sect", "Sectors to watch today: " + ", while ".join(pv) + ".", ["strength", "weakness"], "Sectors to watch today: " + ", while ".join(pc_) + "."))
+    L = d.get("nifty_levels") or {}
+    if L:
+        S.append(("lvl", f"For Nifty, support sits near {say(L['s1'])} and {say(L['s2'])}. Resistance sits near {say(L['r1'])} and {say(L['r2'])}.", ["support", "resistance"]))
+        S.append(("plan", f"If Nifty holds above {say(L['r1'])}, watch {say(L['r2'])} next. If it slips below {say(L['s1'])}, watch {say(L['s2'])}. These are levels to watch, not advice.", ["above", "below"]))
+    S.append(("cta", "Share this, and follow for the market wrap at four P M.", ["share", "follow"], "Share this, and follow for the market wrap at 4 PM."))
+    return S
+
+# ---------------------------------------------------------------- Hindi version (voice in Devanagari, on-screen captions in Hinglish)
+HI_SECT = {"PSU BANK": "पीएसयू बैंक", "PHARMA": "फार्मा", "IT": "आईटी", "METAL": "मेटल", "FMCG": "एफएमसीजी", "AUTO": "ऑटो", "REALTY": "रियल्टी",
+           "ENERGY": "एनर्जी", "MEDIA": "मीडिया", "INFRA": "इन्फ्रा", "BANK": "बैंक", "PRIVATE BANK": "प्राइवेट बैंक", "FINANCIAL SERVICES": "फाइनेंशियल सर्विसेज़"}
+def hs(name): return HI_SECT.get(name.upper().replace("NIFTY ", "").strip(), name.title())
+def scenes_hi(d):
+    S, nf = [], d["nifty"]; up = n(nf["pct"]) >= 0; pc = abs(n(nf["pct"]))
+    gh = d.get("gift_nifty") or {}
+    if ok(gh.get("price")):
+        S.append(("hook", f"गिफ्ट निफ्टी {say(gh['price'])} पर है। तो आज के लिए आपका प्लान क्या है?", ["gift", "nifty", "plan"],
+                  f"Gift Nifty {say(gh['price'])} par hai. Toh aaj ke liye aapka plan kya hai?"))
+    else:
+        S.append(("hook", f"निफ्टी कल {pc:.2f} प्रतिशत {'बढ़कर' if up else 'गिरकर'} बंद हुआ। तो आज के लिए आपका प्लान क्या है?", ["nifty", "plan"],
+                  f"Nifty kal {pc:.2f} percent {'badhkar' if up else 'girkar'} band hua. Toh aaj ke liye aapka plan kya hai?"))
+    S.append(("idx", f"निफ्टी {say(nf['price'])} पर बंद हुआ। बैंक निफ्टी {say(d['banknifty']['price'])} पर, और सेंसेक्स {say(d['sensex']['price'])} पर।", ["nifty", "sensex"],
+              f"Nifty {say(nf['price'])} par band hua. Bank Nifty {say(d['banknifty']['price'])} par, aur Sensex {say(d['sensex']['price'])} par."))
+    f = d.get("fii_dii") or {}
+    if ok(f.get("fii")) and ok(f.get("dii")):
+        fb, db = n(f["fii"]) >= 0, n(f["dii"]) >= 0
+        S.append(("fii", f"विदेशी निवेशकों ने {abs(round(n(f['fii'])))} करोड़ रुपये की {'खरीदारी' if fb else 'बिकवाली'} की, और घरेलू संस्थाओं ने {abs(round(n(f['dii'])))} करोड़ की {'खरीदारी' if db else 'बिकवाली'}।", ["fii", "dii"],
+                  f"FII ne {abs(round(n(f['fii'])))} crore ki {'kharidari' if fb else 'bikwali'} ki, aur DII ne {abs(round(n(f['dii'])))} crore ki {'kharidari' if db else 'bikwali'}."))
+    G = glob_rows(d)
+    if G:
+        v, c = [], []
+        for r in G:
+            if r["k"] == "us": v.append(f"रात भर अमेरिकी बाज़ार {'बढ़े' if r['cls']=='up' else 'गिरे'}"); c.append(f"Raat bhar US market {'badhe' if r['cls']=='up' else 'gire'}")
+            elif r["k"] == "crude": v.append(f"कच्चा तेल {say(r['val'])} रुपये प्रति बैरल"); c.append(f"crude oil {say(r['val'])} rupaye prati barrel")
+            elif r["k"] == "gold": v.append(f"सोना {say(r['val'])} रुपये प्रति दस ग्राम"); c.append(f"sona {say(r['val'])} rupaye prati 10 gram")
+            elif r["k"] == "silver": v.append(f"और चाँदी {say(r['val'])} रुपये प्रति किलो"); c.append(f"aur chandi {say(r['val'])} rupaye prati kilo")
+        S.append(("glob", ", ".join(v) + "।", ["crude", "sona", "chandi", "badhe", "gire"], ", ".join(c) + "."))
+    ws = d.get("watch_sectors") or []
+    if ws:
+        upn = [w["name"] for w in ws if w.get("tone") == "up"][:2]; dnn = [w["name"] for w in ws if w.get("tone") != "up"][:2]
+        pv, pcp = [], []
+        if upn: pv.append(" और ".join(hs(x) for x in upn) + " में मज़बूती दिखी"); pcp.append(" aur ".join(nice(x) for x in upn) + " mein mazbooti dikhi")
+        if dnn: pv.append(" और ".join(hs(x) for x in dnn) + " में कमज़ोरी"); pcp.append(" aur ".join(nice(x) for x in dnn) + " mein kamzori")
+        S.append(("sect", "आज देखने लायक सेक्टर: " + ", जबकि ".join(pv) + "।", ["mazbooti", "kamzori"], "Aaj dekhne layak sectors: " + ", jabki ".join(pcp) + "."))
+    L = d.get("nifty_levels") or {}
+    if L:
+        S.append(("lvl", f"निफ्टी के लिए सपोर्ट {say(L['s1'])} और {say(L['s2'])} के पास है। रेज़िस्टेंस {say(L['r1'])} और {say(L['r2'])} के पास।", ["support", "resistance"],
+                  f"Nifty ke liye support {say(L['s1'])} aur {say(L['s2'])} ke paas hai. Resistance {say(L['r1'])} aur {say(L['r2'])} ke paas."))
+        S.append(("plan", f"अगर निफ्टी {say(L['r1'])} के ऊपर टिकता है, तो अगला लेवल {say(L['r2'])} है। अगर {say(L['s1'])} के नीचे फिसलता है, तो {say(L['s2'])} देखिए। ये सिर्फ़ देखने के लेवल हैं, सलाह नहीं।", ["upar", "neeche"],
+                  f"Agar Nifty {say(L['r1'])} ke upar tikta hai, toh agla level {say(L['r2'])} hai. Agar {say(L['s1'])} ke neeche phisalta hai, toh {say(L['s2'])} dekhiye. Ye sirf dekhne ke levels hain, salah nahin."))
+    S.append(("cta", "इसे शेयर कीजिए, और शाम चार बजे के मार्केट रैप के लिए फॉलो कीजिए।", ["share", "follow"], "Ise share kijiye, aur 4 PM ke market wrap ke liye follow kijiye."))
+    return S
+
+# ---------------------------------------------------------------- Gemini voice (Google AI Studio free tier: about 10 requests a day, 3 a minute)
+def tts_gemini(text, idx, outdir):
+    """One request per scene -> 24 kHz PCM -> wav. Raises on any problem so the caller can switch the whole reel to the free Edge voice."""
+    import base64, wave, time, requests
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not key: raise RuntimeError("no GEMINI_API_KEY")
+    model = os.environ.get("GEMINI_TTS_MODEL", "").strip() or "gemini-3.8-flash-tts"
+    voice = os.environ.get("GEMINI_VOICE", "").strip() or "Alnilam"
+    style = os.environ.get("GEMINI_STYLE", "").strip() or "Say in a calm, clear, friendly voice, like a finance news host, at a natural pace"
+    body = {"contents": [{"parts": [{"text": f"{style}: {text}"}]}],
+            "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}}}
+    r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", params={"key": key}, json=body, timeout=120)
+    if r.status_code != 200: raise RuntimeError(f"Gemini TTS HTTP {r.status_code}: {r.text[:200]}")
+    parts = r.json()["candidates"][0]["content"]["parts"]
+    pcm = base64.b64decode(next(p["inlineData"]["data"] for p in parts if "inlineData" in p))
+    path = os.path.join(outdir, f"vo_{idx}.wav")
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(pcm)
+    return path, len(pcm) / 48000.0
+
+def _gemini_pcm(text):
+    import base64, requests
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not key: raise RuntimeError("no GEMINI_API_KEY")
+    model = os.environ.get("GEMINI_TTS_MODEL", "").strip() or "gemini-3.8-flash-tts"
+    voice = os.environ.get("GEMINI_VOICE", "").strip() or "Alnilam"
+    style = os.environ.get("GEMINI_STYLE", "").strip() or "Say in a calm, clear, friendly voice, like a finance news host, at a natural pace, with a short pause between paragraphs"
+    body = {"contents": [{"parts": [{"text": f"{style}:\n\n{text}"}]}],
+            "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}}}
+    r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", params={"key": key}, json=body, timeout=180)
+    if r.status_code != 200: raise RuntimeError(f"Gemini TTS HTTP {r.status_code}: {r.text[:200]}")
+    parts = r.json()["candidates"][0]["content"]["parts"]
+    return base64.b64decode(next(p["inlineData"]["data"] for p in parts if "inlineData" in p))
+
+def split_pcm(pcm, texts, rate=24000):
+    """Cut ONE long voice take into scenes: find the quiet gaps, then for each scene boundary pick the longest gap near where it should be (by text length)."""
+    import array
+    a = array.array("h"); a.frombytes(pcm[: len(pcm) // 2 * 2]); N = len(a); win = int(rate * 0.02)
+    if N < rate: raise RuntimeError("voice take too short")
+    env = [max(abs(x) for x in a[i:i + win]) for i in range(0, N - win, win)]
+    pk = max(env) or 1; thr = pk * 0.025
+    gaps, i = [], 0
+    while i < len(env):
+        if env[i] < thr:
+            j = i
+            while j < len(env) and env[j] < thr: j += 1
+            if (j - i) * 0.02 >= 0.22: gaps.append(((i + j) / 2 * 0.02, (j - i) * 0.02))
+            i = j
+        else: i += 1
+    total = N / rate; w = [max(len(t), 1) for t in texts]; cum, c = [], 0
+    for x in w[:-1]: c += x; cum.append(c / sum(w) * total)
+    cuts, last = [], 0.0
+    for e in cum:
+        cand = [g for g in gaps if abs(g[0] - e) <= total * 0.10 and g[0] > last + 1.0]
+        cut = max(cand, key=lambda g: g[1] - abs(g[0] - e) * 0.15)[0] if cand else max(e, last + 1.0)
+        cuts.append(cut); last = cut
+    bounds = [0.0] + cuts + [total]
+    return [pcm[int(bounds[k] * rate) * 2: int(bounds[k + 1] * rate) * 2] for k in range(len(texts))]
+
+def tts_gemini_batch(S, outdir):
+    """ONE request for the whole reel (free tier = 10 requests a day) -> split into scenes. A single retry on a temporary error."""
+    import wave, time
+    texts = [row[1] for row in S]
+    try: pcm = _gemini_pcm("\n\n".join(texts))
+    except RuntimeError as e:
+        if any(k in str(e) for k in ("HTTP 500", "HTTP 503", "HTTP 504")): time.sleep(20); pcm = _gemini_pcm("\n\n".join(texts))
+        else: raise
+    res = []
+    for i, seg in enumerate(split_pcm(pcm, texts)):
+        path = os.path.join(outdir, f"vo_{i}.wav")
+        with wave.open(path, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(seg)
+        res.append((path, len(seg) / 48000.0))
+    return res
+
+def synth_all(S, out, engine):
+    """Returns [(path, duration)], voice name. Gemini first (when a key exists), else / on any failure the free Edge voice for ALL scenes (never mix two voices)."""
+    import time, narrated_reel as N
+    if engine in ("gemini", "auto") and os.environ.get("GEMINI_API_KEY", "").strip():
+        try:
+            if os.environ.get("GEMINI_MODE", "batch").strip() == "scene":
+                res = []
+                for i, row in enumerate(S):
+                    if i: time.sleep(float(os.environ.get("GEMINI_GAP", "22")))
+                    res.append(tts_gemini(row[1], i, out))
+            else:
+                res = tts_gemini_batch(S, out); print(f"Gemini voice: 1 request for {len(S)} scenes ok")
+            return res, "gemini"
+        except Exception as e:
+            print(f"Gemini voice failed ({type(e).__name__}: {e}) - using the free Edge voice for the whole reel")
+            engine = "edge"
+    elif engine == "gemini":
+        engine = "edge"
+    if engine == "auto": engine = "edge"
+    res, nm_ = [], engine
+    for i, row in enumerate(S):
+        pth, dur, _w, nm_ = N.synth(row[1], i, out, engine); res.append((pth, dur))
+    return res, nm_
+
+def render_morning(d, out=None, engine="auto", lang=None):
+    """Builds the morning reel. Returns {"type":"video","path","thumb","has_hook":True}."""
+    import narrated_reel as N
+    lang = lang or os.environ.get("XPLAIN_LANG", "").strip() or "hi"
+    out = out or os.path.join(HERE, "out_xmorning"); shutil.rmtree(out, ignore_errors=True); os.makedirs(out + "/f")
+    S = scenes_hi(d) if lang == "hi" else scenes(d)
+    if engine == "silent":
+        res, nm_ = [], "silent"
+        for i, row in enumerate(S):
+            pth, dur, _w, nm_ = N.synth(row[1], i, out, "silent"); res.append((pth, dur))
+    else:
+        res, nm_ = synth_all(S, out, engine)
+    files, starts, sc, t = [], [], [], 0.0
+    for (sid, text, hi, *rest), (pth, dur) in zip(S, res):
+        cap = rest[0] if rest else None
+        files.append(pth); starts.append(t)
+        sd = max(dur + 0.9, 3.6); sc.append(dict(id=sid, s=round(t, 3), e=round(t + sd, 3), text=text, hi=hi, cap=cap)); t += sd
+    print("voice:", nm_, "| scenes:", [round(s["e"] - s["s"], 1) for s in sc], "| total", round(t, 1))
+    gv = d.get("gift_nifty") or {}
+    D = dict(sc=sc, dur=t, date=(d["date"].get("short_date") or d["date"].get("day_str") if isinstance(d.get("date"), dict) else str(d.get("date", ""))), nifty=d["nifty"], banknifty=d["banknifty"], sensex=d["sensex"], series=d.get("index_series") or {},
+             fii=(d.get("fii_dii") or {}).get("fii", "0"), dii=(d.get("fii_dii") or {}).get("dii", "0"), global_=None, gift=gv,
+             top=d.get("top_performers") or [], weak=d.get("weak_sectors") or [], lv=d.get("nifty_levels") or {})
+    D["glob"] = glob_rows(d); D["watch"] = [dict(name=nice(w["name"]), tone=w.get("tone"), why=("Strong momentum into today" if w.get("tone") == "up" else "Weak momentum into today")) for w in (d.get("watch_sectors") or [])]; D["candles"] = get_candles(d)
+    html = open(os.path.join(HERE, "template_xplain.html"), encoding="utf-8").read().replace("__DATA__", json.dumps(D))
+    open(out + "/p.html", "w", encoding="utf-8").write(html)
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        b = p.chromium.launch(); pg = b.new_page(viewport={"width": 1080, "height": 1920}); pg.goto("file://" + out + "/p.html"); pg.wait_for_timeout(800)
+        for i in range(int(t * FPS)):
+            pg.evaluate(f"renderAt({i/FPS})"); pg.screenshot(path=f"{out}/f/{i:05d}.jpg", type="jpeg", quality=90)
+        b.close()
+    mix = N.mix_audio(files, starts, t, out)
+    mp4 = out + "/morning_explained.mp4"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", out + "/f/%05d.jpg", "-i", mix, "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", "-movflags", "+faststart", mp4], check=True)
+    for s in sc: shutil.copy(f"{out}/f/{min(int((s['s']+min(3.0,(s['e']-s['s'])*.7))*FPS), int(t*FPS)-1):05d}.jpg", f"{out}/s_{s['id']}.jpg")
+    print("DONE", mp4)
+    return {"type": "video", "path": mp4, "thumb": f"{out}/s_hook.jpg", "has_hook": True}
+
+if __name__ == "__main__":
+    a = sys.argv; eng = a[a.index("--engine") + 1] if "--engine" in a else "auto"
+    lg = a[a.index("--lang") + 1] if "--lang" in a else None
+    import data_fetcher as DF
+    render_morning(DF._demo_data() if "--demo" in a else DF.fetch_live_market_data(slot="morning"), engine=eng, lang=lg)

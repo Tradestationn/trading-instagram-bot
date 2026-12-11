@@ -142,6 +142,14 @@ def run(slot, dry_run=False, demo=False):
             os.environ["KOKORO_VOICE_EN"] = v
             N.build(os.path.join("generated", f"voicetest_kokoro_{v}.mp4"), engine="kokoro", script=sc)
         return
+    if slot == "voicetest_gemini":   # Gemini (Google AI Studio) Hindi voice on the morning reel, with demo numbers. Never posts. Uses ~8 of the ~10 free daily requests.
+        import shutil
+        from data_fetcher import _demo_data
+        from explain_morning import render_morning
+        os.makedirs("generated", exist_ok=True)
+        r = render_morning(_demo_data(), engine="auto")
+        shutil.copy(r["path"], os.path.join("generated", "voicetest_gemini.mp4"))
+        return
     if slot == "voicetest_indicf5":   # free open-source Hindi voice (IndicF5) test. Never posts.
         import narrated_reel as N
         os.makedirs("generated", exist_ok=True)
@@ -203,8 +211,28 @@ def run(slot, dry_run=False, demo=False):
     if slot == "reel":       # 8 PM: Hindi narrated lesson (voice + subtitles + music)
         try:
             from narrated_reel import QuotaExceeded, eleven_configured, render_edu
-            result, hindi_caption = render_edu(content["lesson"]["title"], engine=os.environ.get("FORCE_VOICE", "").strip() or ("silent" if demo else "auto"))
-            content["caption"] = hindi_caption
+            try:
+                import datetime as _dt
+                from company_scripts import pick
+                if os.environ.get("COMPANY_REELS", "1") == "1":
+                    _t = pick(_dt.datetime.now(_dt.timezone(_dt.timedelta(hours=5, minutes=30))).date())
+                    if _t:
+                        content["lesson"] = dict(content.get("lesson") or {}, title=_t)
+                        print(f"Company explainer today: {_t}")
+            except Exception as e:
+                print(f"Company pick skipped ({type(e).__name__}: {e})")
+            _eng = os.environ.get("FORCE_VOICE", "").strip() or ("silent" if demo else "auto")
+            if os.environ.get("XPLAIN_ALL", "1") != "0":
+                try:
+                    from explain_more import render_lesson
+                    result = render_lesson(data, content["lesson"]["title"], engine=_eng)
+                    if result.get("caption"): content["caption"] = result["caption"]
+                except Exception as e:
+                    print(f"Animated 8 PM reel failed ({type(e).__name__}: {e}) - using the standard narrated reel")
+                    result = None
+            if result is None:
+                result, hindi_caption = render_edu(content["lesson"]["title"], engine=_eng)
+                content["caption"] = hindi_caption
         except QuotaExceeded as e:
             print(f"\nSKIPPED today's educational reel - ElevenLabs free characters are used up ({e}).\n"
                   "Nothing was posted. The quota resets next month, or upgrade the plan to continue.")
@@ -214,6 +242,21 @@ def run(slot, dry_run=False, demo=False):
                 print(f"\nSKIPPED - narrated reel failed ({type(e).__name__}: {e}). Nothing was posted.")
                 sys.exit(3)
             print(f"Narrated reel failed ({type(e).__name__}: {e}) - using the simple reel instead")
+            result = None
+    if slot == "morning" and not closed_reel and os.environ.get("XPLAIN_MORNING", "1") == "1":
+        try:
+            from explain_morning import render_morning
+            result = render_morning(data, engine=os.environ.get("FORCE_VOICE", "").strip() or ("silent" if demo else "auto"))
+        except Exception as e:
+            print(f"Explained morning reel failed ({type(e).__name__}: {e}) - using the standard morning reel")
+            result = None
+    if slot in ("closing", "quiz") and not closed_reel and os.environ.get("XPLAIN_ALL", "1") != "0":
+        try:
+            import explain_more as EM
+            _eng = os.environ.get("FORCE_VOICE", "").strip() or ("silent" if demo else "auto")
+            result = EM.render_closing(data, engine=_eng) if slot == "closing" else EM.render_quiz(data, content["quiz"], engine=_eng)
+        except Exception as e:
+            print(f"Animated {slot} reel failed ({type(e).__name__}: {e}) - using the standard reel")
             result = None
     if result is None:
         result = render_slot(slot, data, content)
@@ -253,7 +296,7 @@ def run(slot, dry_run=False, demo=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--slot", choices=["morning", "quiz", "closing", "reel", "voicetest", "voicetest_parler", "voicetest_indicf5", "voicetest_sarvam", "voicetest_kokoro"], default="morning")
+    parser.add_argument("--slot", choices=["morning", "quiz", "closing", "reel", "voicetest", "voicetest_parler", "voicetest_indicf5", "voicetest_sarvam", "voicetest_kokoro", "voicetest_gemini"], default="morning")
     parser.add_argument("--dry-run", action="store_true", help="render only, never post")
     parser.add_argument("--demo", action="store_true", help="use sample numbers (never posts)")
     args = parser.parse_args()

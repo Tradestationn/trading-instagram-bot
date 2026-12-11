@@ -9,6 +9,9 @@ GREEN, RED, GOLD = "#19e06a", "#ff4141", "#ffc21a"
 DASH = "—"
 
 EDU_HOOKS = {
+    "RELIANCE EXPLAINED": ("YOU USE RELIANCE", "EVERY SINGLE DAY", "Here's how it makes money"),
+    "INFOSYS EXPLAINED": ("HOW DOES A COMPANY EARN", "WITHOUT MAKING ANYTHING?", "Infosys explained in 45 seconds"),
+    "HDFC BANK EXPLAINED": ("HOW DOES A BANK", "REALLY MAKE MONEY?", "One simple idea explains it all"),
     "THE 1:3 RISK-REWARD FORMULA": ("YOU CAN LOSE 6 OF 10 TRADES", "AND STILL PROFIT", "Here's the math most traders miss"),
     "POSITION SIZING 101": ("ONE FORMULA DECIDES", "IF YOU SURVIVE YEAR 1", "Position sizing in 30 seconds"),
     "SUPPORT IS A ZONE, NOT A LINE": ("STOP LOSS KEEPS", "GETTING HIT?", "Here's the real reason (it's not bad luck)"),
@@ -53,7 +56,7 @@ def make_hook(slot, data, content):
             t = (content.get("lesson") or {}).get("title", "")
             if t in EDU_HOOKS:
                 a, b, s = EDU_HOOKS[t]
-                return dict(kicker="TRADING LESSON", lines=[(a, "#fff"), (b, RED if "BLOW" in b or "GETTING" in b else GOLD)], sub=s)
+                return dict(kicker=("COMPANY EXPLAINED" if "EXPLAINED" in t else "TRADING LESSON"), lines=[(a, "#fff"), (b, RED if "BLOW" in b or "GETTING" in b else GOLD)], sub=s)
     except Exception as e:
         print(f"Hook skipped ({type(e).__name__}: {e})")
     return None
@@ -115,7 +118,7 @@ def prepend(video, png, out, secs=HOOK_SECS):
 
 def add_hook(slot, data, content, result):
     """Put the hook in front of the finished reel and use it as the cover. Any problem -> the reel is posted unchanged."""
-    if os.environ.get("HOOKS", "1") == "0" or result.get("type") != "video" or slot not in ("morning", "closing", "reel"):
+    if result.get("has_hook") or os.environ.get("HOOKS", "1") == "0" or result.get("type") != "video" or slot not in ("morning", "closing", "reel"):
         return result
     h = make_hook(slot, data, content)
     if not h:

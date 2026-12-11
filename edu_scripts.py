@@ -265,3 +265,10 @@ SCRIPTS_EN = {
                     "📌 Save this.\n💬 Which trap hurt you the most?"),
     },
 }
+
+# company explainer scripts (8 PM, Mon-Fri)
+try:
+    from company_scripts import SCRIPTS_CO, TAGS_CO
+    SCRIPTS_EN.update(SCRIPTS_CO)
+except Exception as _e:
+    TAGS_CO = TAGS_EN

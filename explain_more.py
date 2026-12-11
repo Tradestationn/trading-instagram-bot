@@ -1,0 +1,138 @@
+# -*- coding: utf-8 -*-
+"""Quiz (12 PM), Closing (4 PM) and Learn/Company (8 PM) reels in the same light animated one-idea-per-scene style as the morning reel.
+Voice: free Edge Hindi voice by default (Gemini only for the morning reel unless GEMINI_SLOTS lists more, e.g. GEMINI_SLOTS=morning,closing)."""
+import os, re, sys, json, shutil, subprocess
+import explain_morning as M
+from explain_morning import n, say, ok, nice, hs, FPS, HERE
+
+def _engine(slot, engine):
+    if engine in ("silent", "edge", "kokoro"): return engine
+    allowed = [x.strip() for x in os.environ.get("GEMINI_SLOTS", "morning,quiz,closing,reel").split(",")]
+    return "auto" if slot in allowed else "edge"
+
+def _date(d):
+    dd = d.get("date")
+    return (dd.get("short_date") or dd.get("day_str")) if isinstance(dd, dict) else str(dd or "")
+
+def _render(slot, S, D, out, engine, name):
+    import narrated_reel as N
+    shutil.rmtree(out, ignore_errors=True); os.makedirs(out + "/f")
+    eng = _engine(slot, engine)
+    if eng == "silent":
+        res = []
+        for i, row in enumerate(S):
+            p, dur, _w, _n = N.synth(row[1], i, out, "silent"); res.append((p, dur))
+        nm_ = "silent"
+    else:
+        res, nm_ = M.synth_all(S, out, eng)
+    files, starts, sc, t = [], [], [], 0.0
+    for row, (p, dur) in zip(S, res):
+        sid, text, hi = row[0], row[1], row[2]; cap = row[3] if len(row) > 3 else None; extra = row[4] if len(row) > 4 else {}
+        sd = max(dur + 0.9, 3.6); files.append(p); starts.append(t)
+        sc.append(dict(id=sid, s=round(t, 3), e=round(t + sd, 3), text=text, hi=hi, cap=cap, x=extra)); t += sd
+    print(slot, "voice:", nm_, "| scenes:", [round(s["e"] - s["s"], 1) for s in sc], "| total", round(t, 1))
+    D["sc"] = sc; D["dur"] = t
+    html = open(os.path.join(HERE, "template_xplain.html"), encoding="utf-8").read().replace("__DATA__", json.dumps(D))
+    open(out + "/p.html", "w", encoding="utf-8").write(html)
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        b = p.chromium.launch(); pg = b.new_page(viewport={"width": 1080, "height": 1920}); pg.goto("file://" + out + "/p.html"); pg.wait_for_timeout(800)
+        for i in range(int(t * FPS)):
+            pg.evaluate(f"renderAt({i/FPS})"); pg.screenshot(path=f"{out}/f/{i:05d}.jpg", type="jpeg", quality=90)
+        b.close()
+    mix = N.mix_audio(files, starts, t, out)
+    mp4 = f"{out}/{name}.mp4"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", out + "/f/%05d.jpg", "-i", mix, "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", "-movflags", "+faststart", mp4], check=True)
+    for s in sc: shutil.copy(f"{out}/f/{min(int((s['s']+min(3.0,(s['e']-s['s'])*.7))*FPS), int(t*FPS)-1):05d}.jpg", f"{out}/s_{s['id']}.jpg")
+    print("DONE", mp4)
+    return {"type": "video", "path": mp4, "thumb": f"{out}/s_{S[0][0]}.jpg", "has_hook": True}
+
+def _base(d):
+    return dict(date=_date(d), nifty=d["nifty"], banknifty=d["banknifty"], sensex=d["sensex"], series=d.get("index_series") or {}, fii=(d.get("fii_dii") or {}).get("fii", "0"), dii=(d.get("fii_dii") or {}).get("dii", "0"),
+                gift={}, top=d.get("top_performers") or [], weak=d.get("weak_sectors") or [], lv=d.get("nifty_levels") or {}, glob=[], watch=[], candles=M.get_candles(d))
+
+# ------------------------------------------------------------------ 4 PM closing
+def closing_scenes(d):
+    nf = d["nifty"]; up = n(nf["pct"]) >= 0; pc = abs(n(nf["pct"])); S = []
+    S.append(("hook", f"निफ्टी आज {pc:.2f} प्रतिशत {'बढ़कर' if up else 'गिरकर'} बंद हुआ। तो आज का दिन आपके लिए कैसा रहा?", ["nifty"],
+              f"Nifty aaj {pc:.2f} percent {'badhkar' if up else 'girkar'} band hua. Toh aaj ka din aapke liye kaisa raha?"))
+    S.append(("idx", f"निफ्टी {say(nf['price'])} पर बंद हुआ। बैंक निफ्टी {say(d['banknifty']['price'])} पर, और सेंसेक्स {say(d['sensex']['price'])} पर।", ["nifty", "sensex"],
+              f"Nifty {say(nf['price'])} par band hua. Bank Nifty {say(d['banknifty']['price'])} par, aur Sensex {say(d['sensex']['price'])} par."))
+    tp, wk = (d.get("top_performers") or [])[:2], (d.get("weak_sectors") or [])[:2]
+    if tp or wk:
+        v, c = [], []
+        if tp: v.append(" और ".join(hs(x["name"]) for x in tp) + " सबसे आगे रहे"); c.append(" aur ".join(nice(x["name"]) for x in tp) + " sabse aage rahe")
+        if wk: v.append(" और ".join(hs(x["name"]) for x in wk) + " सबसे कमज़ोर रहे"); c.append(" aur ".join(nice(x["name"]) for x in wk) + " sabse kamzor rahe")
+        S.append(("sm", "सेक्टर में " + ", जबकि ".join(v) + "।", ["aage", "kamzor"], "Sectors mein " + ", jabki ".join(c) + "."))
+    g, l = (d.get("top_gainers") or [])[:2], (d.get("top_losers") or [])[:2]
+    if g and l:
+        S.append(("mov", "निफ्टी पचास में सबसे ज़्यादा बढ़त " + " और ".join(x["name"].title() for x in g) + " में रही, और सबसे ज़्यादा गिरावट " + " और ".join(x["name"].title() for x in l) + " में।", ["gainers", "losers"],
+                  "Nifty 50 mein sabse zyada badhat " + " aur ".join(x["name"].title() for x in g) + " mein rahi, aur sabse zyada giravat " + " aur ".join(x["name"].title() for x in l) + " mein."))
+    b = d.get("breadth") or {}; f = d.get("fii_dii") or {}
+    if b.get("adv") is not None and b.get("dec") is not None:
+        t_ = f"आज {b['adv']} शेयर बढ़े और {b['dec']} गिरे।"; c_ = f"Aaj {b['adv']} shares badhe aur {b['dec']} gire."
+        if ok(f.get("fii")) and ok(f.get("dii")):
+            fb, db = n(f["fii"]) >= 0, n(f["dii"]) >= 0
+            t_ += f" विदेशी निवेशकों ने {abs(round(n(f['fii'])))} करोड़ की {'खरीदारी' if fb else 'बिकवाली'} की, और घरेलू संस्थाओं ने {abs(round(n(f['dii'])))} करोड़ की {'खरीदारी' if db else 'बिकवाली'}।"
+            c_ += f" FII ne {abs(round(n(f['fii'])))} crore ki {'kharidari' if fb else 'bikwali'} ki, aur DII ne {abs(round(n(f['dii'])))} crore ki {'kharidari' if db else 'bikwali'}."
+        S.append(("brd", t_, ["badhe", "gire"], c_))
+    L = d.get("nifty_levels") or {}
+    if L:
+        S.append(("lvl", f"कल के लिए निफ्टी का सपोर्ट {say(L['s1'])} और {say(L['s2'])} के पास है। रेज़िस्टेंस {say(L['r1'])} और {say(L['r2'])} के पास। ये सिर्फ़ देखने के लेवल हैं, सलाह नहीं।", ["support", "resistance"],
+                  f"Kal ke liye Nifty ka support {say(L['s1'])} aur {say(L['s2'])} ke paas hai. Resistance {say(L['r1'])} aur {say(L['r2'])} ke paas. Ye sirf dekhne ke levels hain, salah nahin."))
+    S.append(("cta", "इसे शेयर कीजिए, और कल सुबह आठ बजे के मार्केट आउटलुक के लिए फॉलो कीजिए।", ["share", "follow"], "Ise share kijiye, aur kal subah 8 AM ke market outlook ke liye follow kijiye."))
+    return S
+
+def render_closing(d, out=None, engine="auto"):
+    out = out or os.path.join(HERE, "out_xclosing"); S = closing_scenes(d); D = _base(d)
+    D.update(label="MARKET WRAP", idxTitle="TODAY'S CLOSE", hookQ=["So, how did", "today treat you?"], lvlTitle="LEVELS FOR TOMORROW", lvlSub="Where price may react next session", fiiSub="Institutional money, today",
+             gain=[dict(name=nice(x["name"]), pct=str(x["pct"])) for x in (d.get("top_gainers") or [])], lose=[dict(name=nice(x["name"]), pct=str(x["pct"])) for x in (d.get("top_losers") or [])],
+             breadth=d.get("breadth") or {}, vix=d.get("vix") or {}, cta=dict(a="SHARE THIS", b="WITH A TRADING FRIEND", note="Next: morning outlook at 8 AM"))
+    for k in ("top", "weak"): D[k] = [dict(name=nice(x["name"]), pct=str(x["pct"])) for x in D[k]]
+    return _render("closing", S, D, out, engine, "closing_explained")
+
+# ------------------------------------------------------------------ 12 PM quiz
+def quiz_scenes(q):
+    opts = [re.sub(r"^\s*[A-Da-d][\.\)]\s*", "", o) for o in q["options"]]; ans = "ABCD".index(q["answer"].strip().upper()[0])
+    cap_o = " ".join(f"{'ABCD'[i]}. {o}." for i, o in enumerate(opts))
+    S = [("qt", "ट्रेडिंग क्विज़ का समय! देखते हैं आपको कितना आता है।", [], "Trading quiz time! Dekhte hain aapko kitna aata hai."),
+         ("qq", q["question"], [], q["question"]),
+         ("qo", cap_o, [], cap_o),
+         ("qk", "अब पाँच सेकंड सोचिए। एक। दो। तीन। चार। पाँच।", [], "Ab 5 second sochiye."),
+         ("qa", f"सही जवाब है {'ए बी सी डी'.split()[ans]}। {opts[ans]}। {q.get('explanation', '')}", [], f"Sahi jawab hai {'ABCD'[ans]}. {opts[ans]}. {q.get('explanation', '')}"),
+         ("cta", "आपने क्या जवाब दिया? कमेंट में बताइए, और रोज़ के क्विज़ के लिए फॉलो कीजिए।", ["comment", "follow"], "Aapne kya jawab diya? Comment mein bataiye, aur roz ke quiz ke liye follow kijiye.")]
+    return S, dict(question=q["question"], options=opts, ans=ans)
+
+def render_quiz(d, q, out=None, engine="auto"):
+    out = out or os.path.join(HERE, "out_xquiz"); S, Q = quiz_scenes(q); D = _base(d)
+    D.update(label="TRADING QUIZ", q=Q, cta=dict(a="COMMENT", b="YOUR ANSWER: A, B, C or D?", note="New quiz every day at 12 PM"))
+    return _render("quiz", S, D, out, engine, "quiz_explained")
+
+# ------------------------------------------------------------------ 8 PM company / lesson
+FIX = {"SUPPORT IS A ZONE, NOT A LINE": [None, {"type": "cards", "items": [["📉", "Price falls", "Buyers step in"]]}, {"type": "cards", "items": [["1️⃣", "First touch"], ["2️⃣", "Second touch"], ["3️⃣", "Third touch"]]},
+                                          {"type": "checklist", "items": ["Zone touched again", "Confirmation candle", "Stop below the zone"]}, None]}
+
+def render_lesson(d, title, out=None, engine="auto"):
+    from edu_scripts import SCRIPTS_EN
+    from hindi_scripts import H
+    sc = SCRIPTS_EN[title]; hs_ = H[title]; viz = FIX.get(title, sc["viz"]); co = "EXPLAINED" in title; out = out or os.path.join(HERE, "out_xlesson")
+    S = []
+    for i, (v, c) in enumerate(hs_):
+        if i == 0: sid, ex = "lt", {}
+        elif i == len(hs_) - 1: sid, ex = "cta", {}
+        else: sid, ex = "les", {"title": title, "viz": viz[i]}
+        S.append((sid, v, [], c, ex))
+    D = _base(d)
+    D.update(label="COMPANY EXPLAINED" if co else "LEARN TRADING", edu=dict(title=title, subtitle=sc.get("subtitle", ""), title_words=sc.get("title_words", [])),
+             cta=dict(a="COMMENT BELOW", b="NEXT COMPANY?", note="New company every weekday at 8 PM") if co else dict(a="FOLLOW FOR", b="DAILY LESSONS", note="New lesson every evening at 8 PM"))
+    r = _render("reel", S, D, out, engine, "lesson_explained"); r["caption"] = sc.get("caption")
+    return r
+
+if __name__ == "__main__":
+    a = sys.argv; eng = a[a.index("--engine") + 1] if "--engine" in a else "auto"; what = a[1]
+    import data_fetcher as DF
+    d = DF._demo_data() if "--demo" in a else DF.fetch_live_market_data(slot=what)
+    if what == "closing": render_closing(d, engine=eng)
+    elif what == "quiz":
+        from content_engine import TRADING_QUIZZES; render_quiz(d, TRADING_QUIZZES[0], engine=eng)
+    else: render_lesson(d, a[a.index("--title")+1], out=(a[a.index("--out")+1] if "--out" in a else None), engine=eng)
