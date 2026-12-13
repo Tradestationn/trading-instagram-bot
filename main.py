@@ -133,6 +133,9 @@ def _preview(slot, w, d, eng):
         from explain_more import render_closing; r = render_closing(d, engine=eng)
     elif w == "quiz":
         from explain_more import render_quiz; from content_engine import TRADING_QUIZZES; r = render_quiz(d, TRADING_QUIZZES[0], engine=eng)
+    elif w.startswith("series_"):
+        from explain_more import render_series; from series_nifty50 import SERIES
+        sc = dict(SERIES["RELIANCE"][int(w[7:]) - 1]); sc.update(label="NIFTY 50 · WEEK 1", subtitle=f"Reliance · Day {w[7:]} of 7"); r = render_series(d, sc, engine=eng)
     else:
         from explain_more import render_lesson; r = render_lesson(d, "RELIANCE EXPLAINED" if w == "reel" else "BREAKOUT OR TRAP?", engine=eng)
     shutil.copy(r["path"], os.path.join("generated", f"{slot}.mp4"))
@@ -140,6 +143,7 @@ def _preview(slot, w, d, eng):
 
 
 def run(slot, dry_run=False, demo=False):
+    os.makedirs("generated", exist_ok=True)      # the new animated reels do not create it, the old renderers did
     if slot == "voicetest_sarvam":   # a few Sarvam Hindi voices to compare (costs about Rs 1 per voice of your free credits). Never posts.
         import narrated_reel as N
         os.makedirs("generated", exist_ok=True)
@@ -250,7 +254,19 @@ def run(slot, dry_run=False, demo=False):
             except Exception as e:
                 print(f"Company pick skipped ({type(e).__name__}: {e})")
             _eng = os.environ.get("FORCE_VOICE", "").strip() or ("silent" if demo else "auto")
-            if os.environ.get("XPLAIN_ALL", "1") != "0":
+            if os.environ.get("SERIES_NIFTY50", "1") != "0":      # Nifty 50 series: 1 company a week, a new topic each day
+                try:
+                    import datetime as _d2
+                    from series_nifty50 import today_script
+                    _sc = today_script(_d2.datetime.now(_d2.timezone(_d2.timedelta(hours=5, minutes=30))).date())
+                    if _sc:
+                        from explain_more import render_series
+                        print(f"Nifty 50 series: {_sc['company']} - {_sc['topic']}")
+                        result = render_series(data, _sc, engine=_eng); content["caption"] = result.get("caption") or content.get("caption")
+                except Exception as e:
+                    print(f"Nifty 50 series reel failed ({type(e).__name__}: {e}) - using the normal 8 PM reel")
+                    result = None
+            if result is None and os.environ.get("XPLAIN_ALL", "1") != "0":
                 try:
                     from explain_more import render_lesson
                     result = render_lesson(data, content["lesson"]["title"], engine=_eng)
@@ -324,7 +340,7 @@ def run(slot, dry_run=False, demo=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--slot", choices=["morning", "quiz", "closing", "reel", "voicetest", "voicetest_parler", "voicetest_indicf5", "voicetest_sarvam", "voicetest_kokoro", "voicetest_gemini", "preview_morning", "preview_quiz", "preview_closing", "preview_reel", "preview_weekend_reel"], default="morning")
+    parser.add_argument("--slot", choices=["morning", "quiz", "closing", "reel", "voicetest", "voicetest_parler", "voicetest_indicf5", "voicetest_sarvam", "voicetest_kokoro", "voicetest_gemini", "preview_morning", "preview_quiz", "preview_closing", "preview_reel", "preview_weekend_reel"] + [f"preview_series_{i}" for i in range(1, 8)], default="morning")
     parser.add_argument("--dry-run", action="store_true", help="render only, never post")
     parser.add_argument("--demo", action="store_true", help="use sample numbers (never posts)")
     args = parser.parse_args()
