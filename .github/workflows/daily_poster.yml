@@ -49,6 +49,13 @@ on:
           - preview_closing
           - preview_reel
           - preview_weekend_reel
+          - preview_series_1
+          - preview_series_2
+          - preview_series_3
+          - preview_series_4
+          - preview_series_5
+          - preview_series_6
+          - preview_series_7
       timed:
         description: 'Only for the outside timer (cron-job.org). Leave OFF when testing by hand.'
         required: false
@@ -220,6 +227,8 @@ jobs:
           USE_PARLER: ${{ vars.USE_PARLER }}
           SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           GEMINI_VOICE: ${{ vars.GEMINI_VOICE }}
           GEMINI_TTS_MODEL: ${{ vars.GEMINI_TTS_MODEL }}
           XPLAIN_LANG: ${{ vars.XPLAIN_LANG }}
