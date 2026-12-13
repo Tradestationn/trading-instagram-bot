@@ -299,6 +299,7 @@ def render_morning(d, out=None, engine="auto", lang=None):
              fii=(d.get("fii_dii") or {}).get("fii", "0"), dii=(d.get("fii_dii") or {}).get("dii", "0"), global_=None, gift=gv,
              top=d.get("top_performers") or [], weak=d.get("weak_sectors") or [], lv=d.get("nifty_levels") or {})
     D["glob"] = glob_rows(d); D["watch"] = [dict(name=nice(w["name"]), tone=w.get("tone"), why=("Strong momentum into today" if w.get("tone") == "up" else "Weak momentum into today")) for w in (d.get("watch_sectors") or [])]; D["candles"] = get_candles(d)
+    D["theme"] = os.environ.get("THEME_MORNING", "").strip() or "light"
     html = open(os.path.join(HERE, "template_xplain.html"), encoding="utf-8").read().replace("__DATA__", json.dumps(D))
     open(out + "/p.html", "w", encoding="utf-8").write(html)
     from playwright.sync_api import sync_playwright

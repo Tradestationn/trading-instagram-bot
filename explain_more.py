@@ -81,6 +81,7 @@ def _render(slot, S, D, out, engine, name):
         except Exception as e: print("beats skipped:", e); beats = []
         sc.append(dict(id=sid, s=round(t, 3), e=round(t + sd, 3), text=text, hi=hi, cap=cap, x=extra, beats=beats)); t += sd
     print(slot, "voice:", nm_, "| scenes:", [round(s["e"] - s["s"], 1) for s in sc], "| total", round(t, 1))
+    D["theme"] = os.environ.get(f"THEME_{slot.upper()}", "").strip() or {"closing": "light", "quiz": "dark", "reel": "dark"}.get(slot, "dark")
     D["sc"] = sc; D["dur"] = t
     try:
         import footage

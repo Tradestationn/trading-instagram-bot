@@ -12,11 +12,11 @@ QUERY = {
     "dress": "clothing fashion store", "bag": "shopping bags", "basket": "grocery vegetables market", "bottle": "cold drink bottle",
     "vs": "business competition", "trophy": "trophy winner",
 }
-SECONDS, FPS, WIDTH = 4, 12, 640
+SECONDS, FPS = 3, 10
 
 def _pick_file(video):
-    """smallest mp4 that is at least 640 px wide (keeps downloads small)"""
-    files = [f for f in video.get("video_files", []) if (f.get("file_type") or "").endswith("mp4") and (f.get("width") or 0) >= 640 and f.get("link")]
+    """smallest mp4 that is at least 1000 px wide (sharp enough for a full-screen background)"""
+    files = [f for f in video.get("video_files", []) if (f.get("file_type") or "").endswith("mp4") and (f.get("width") or 0) >= 1000 and f.get("link")]
     return min(files, key=lambda f: f["width"]) if files else None
 
 def search(query, key, tries=6):
@@ -36,9 +36,9 @@ def search_pixabay(query, key, tries=8):
     for h in r.json().get("hits", []):
         if (h.get("duration") or 0) < 3: continue
         vs = h.get("videos") or {}
-        for size in ("small", "medium", "tiny", "large"):     # smallest that is still sharp enough
+        for size in ("medium", "large", "small"):     # sharp enough for a full-screen background, smallest first
             v = vs.get(size) or {}
-            if v.get("url") and (v.get("width") or 0) >= 640: return v["url"]
+            if v.get("url") and (v.get("width") or 0) >= 900: return v["url"]
     return None
 
 def find_link(query):
@@ -66,7 +66,7 @@ def get_frames(art, outdir):
             r.raise_for_status()
             with open(mp4, "wb") as f:
                 for ch in r.iter_content(1 << 20): f.write(ch)
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-t", str(SECONDS), "-i", mp4, "-vf", f"fps={FPS},scale={WIDTH}:-2", "-q:v", "5", os.path.join(d, "f%03d.jpg")], check=True)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-t", str(SECONDS), "-i", mp4, "-vf", f"fps={FPS},scale=540:960:force_original_aspect_ratio=increase,crop=540:960", "-q:v", "5", os.path.join(d, "f%03d.jpg")], check=True)
         os.remove(mp4)
         n = len([x for x in os.listdir(d) if x.endswith(".jpg")])
         if n < 6: return None
