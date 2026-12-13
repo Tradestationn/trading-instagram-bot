@@ -14,6 +14,51 @@ def _date(d):
     dd = d.get("date")
     return (dd.get("short_date") or dd.get("day_str")) if isinstance(dd, dict) else str(dd or "")
 
+def _beats(path, text, n, keys=None):
+    """Start time (seconds from the voice start) for each of n on-screen items.
+    Item i starts at the spoken phrase that contains its keyword (keys[i]); without a keyword it follows the clause order.
+    Clause starts are estimated from text length and snapped to the nearest real pause in the audio."""
+    import array
+    spans, pos = [], 0
+    for mt in re.finditer(r"[^।,?!;:\.]+[।,?!;:\.]?", text):
+        if mt.group(0).strip(): spans.append((mt.start(), mt.end()))
+    m = len(spans)
+    if n <= 0 or m == 0: return []
+    try:
+        raw = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-f", "s16le", "-ac", "1", "-ar", "16000", "-"], capture_output=True, check=True).stdout
+        a = array.array("h"); a.frombytes(raw[: len(raw) // 2 * 2]); win = 320
+        env = [max(abs(x) for x in a[i:i + win]) for i in range(0, len(a) - win, win)]
+        pk = max(env) if env else 0
+    except Exception:
+        env, pk = [], 0
+    clause_of = []
+    for i in range(n):
+        k = None
+        if keys and i < len(keys) and keys[i]:
+            j = text.find(keys[i])
+            if j >= 0: k = next((c for c, (s0, e0) in enumerate(spans) if s0 <= j < e0 or j < s0), m - 1)
+        if k is None: k = min(m - 1, int(i * m / n))
+        if clause_of and k < clause_of[-1]: k = clause_of[-1]
+        clause_of.append(k)
+    if pk < 400:      # silent preview / no audio: spread evenly
+        return [round(0.25 + i * 0.7, 2) for i in range(n)]
+    thr = pk * 0.03; first = next((i for i, v in enumerate(env) if v > thr), 0) * 0.02; last = (len(env) - next((i for i, v in enumerate(reversed(env)) if v > thr), 0)) * 0.02
+    ends, i = [], 0
+    while i < len(env):
+        if env[i] < thr:
+            j = i
+            while j < len(env) and env[j] < thr: j += 1
+            if (j - i) * 0.02 >= 0.14 and first < j * 0.02 < last: ends.append(j * 0.02)
+            i = j
+        else: i += 1
+    tot = spans[-1][1]; starts = []
+    for k in range(m):
+        e = first + (last - first) * spans[k][0] / tot
+        if k == 0: starts.append(first); continue
+        near = [x for x in ends if abs(x - e) <= 0.6]
+        starts.append(min(near, key=lambda x: abs(x - e)) if near else e)
+    return [round(0.25 + max(0.0, starts[k] - 0.12), 2) for k in clause_of]
+
 def _render(slot, S, D, out, engine, name):
     import narrated_reel as N
     shutil.rmtree(out, ignore_errors=True); os.makedirs(out + "/f")
@@ -29,14 +74,25 @@ def _render(slot, S, D, out, engine, name):
     for row, (p, dur) in zip(S, res):
         sid, text, hi = row[0], row[1], row[2]; cap = row[3] if len(row) > 3 else None; extra = row[4] if len(row) > 4 else {}
         sd = max(dur + 0.9, 3.6); files.append(p); starts.append(t)
-        sc.append(dict(id=sid, s=round(t, 3), e=round(t + sd, 3), text=text, hi=hi, cap=cap, x=extra)); t += sd
+        viz = (extra or {}).get("viz") or {}
+        ni = len(viz.get("items") or viz.get("lines") or viz.get("rows") or []) if isinstance(viz, dict) else 0
+        keys = [(q[3] if len(q) > 3 and isinstance(q[3], str) else None) for q in (viz.get('items') or [])] if isinstance(viz, dict) else []
+        try: beats = _beats(p, M.hindi_numbers(text), ni, keys) if ni else []
+        except Exception as e: print("beats skipped:", e); beats = []
+        sc.append(dict(id=sid, s=round(t, 3), e=round(t + sd, 3), text=text, hi=hi, cap=cap, x=extra, beats=beats)); t += sd
     print(slot, "voice:", nm_, "| scenes:", [round(s["e"] - s["s"], 1) for s in sc], "| total", round(t, 1))
     D["sc"] = sc; D["dur"] = t
+    try:
+        import footage
+        arts = [(D.get("edu") or {}).get("art")] + [q[0] for r_ in sc for q in ((r_.get("x") or {}).get("viz") or {}).get("items", []) if (r_.get("x") or {}).get("viz", {}).get("type") == "illo"]
+        D["clips"] = footage.prepare([a for a in arts if a], out)
+    except Exception as e:
+        print("footage skipped:", e); D["clips"] = {}
     html = open(os.path.join(HERE, "template_xplain.html"), encoding="utf-8").read().replace("__DATA__", json.dumps(D))
     open(out + "/p.html", "w", encoding="utf-8").write(html)
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
-        b = p.chromium.launch(); pg = b.new_page(viewport={"width": 1080, "height": 1920}); pg.goto("file://" + out + "/p.html"); pg.wait_for_timeout(800)
+        b = p.chromium.launch(); pg = b.new_page(viewport={"width": 1080, "height": 1920}); pg.goto("file://" + out + "/p.html"); pg.wait_for_timeout(800); pg.wait_for_function("CLIPS_READY === true", timeout=60000); pg.wait_for_timeout(300)
         for i in range(int(t * FPS)):
             pg.evaluate(f"renderAt({i/FPS})"); pg.screenshot(path=f"{out}/f/{i:05d}.jpg", type="jpeg", quality=90)
         b.close()
@@ -126,6 +182,17 @@ def render_lesson(d, title, out=None, engine="auto"):
     D.update(label="COMPANY EXPLAINED" if co else "LEARN TRADING", edu=dict(title=title, subtitle=sc.get("subtitle", ""), title_words=sc.get("title_words", [])),
              cta=dict(a="COMMENT BELOW", b="NEXT COMPANY?", note="New company every weekday at 8 PM") if co else dict(a="FOLLOW FOR", b="DAILY LESSONS", note="New lesson every evening at 8 PM"))
     r = _render("reel", S, D, out, engine, "lesson_explained"); r["caption"] = sc.get("caption")
+    return r
+
+def render_series(d, sc, out=None, engine="auto"):
+    """NIFTY 50 series reel: sc comes from series_nifty50.today_script()."""
+    out = out or os.path.join(HERE, "out_xseries"); rows = sc["scenes"]; S = []
+    for i, (v, c, viz) in enumerate(rows):
+        sid = "lt" if i == 0 else ("cta" if i == len(rows) - 1 else "les")
+        S.append((sid, v, [], c, {"title": sc["topic"], "viz": viz} if sid == "les" else {}))
+    D = _base(d)
+    D.update(label=sc["label"], edu=dict(title=sc["topic"], subtitle=sc["subtitle"], title_words=sc["title_words"], art=sc.get("art")), cta=sc["cta"])
+    r = _render("reel", S, D, out, engine, "series_explained"); r["caption"] = sc["caption"]
     return r
 
 if __name__ == "__main__":
