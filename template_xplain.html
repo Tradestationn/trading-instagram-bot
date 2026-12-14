@@ -40,19 +40,35 @@ function sHook(t,sd){const g=D.gift||{},has=g.price&&String(g.price).trim()!==''
  const bob=Math.sin(t*5)*12;x.fillStyle=up?GR:RD;x.beginPath();if(up){x.moveTo(540,980+bob);x.lineTo(610,1080+bob);x.lineTo(470,1080+bob)}else{x.moveTo(540,1080+bob);x.lineTo(610,980+bob);x.lineTo(470,980+bob)}x.fill();
  x.globalAlpha=ez((t-1.2)/.5);tx((D.hookQ||['So, what should you','plan for today?'])[0],540,1230,56,MUT,'center',700);tx((D.hookQ||['So, what should you','plan for today?'])[1],540,1303,56,MUT,'center',700);x.globalAlpha=1}
 function spark(S,X,Y,w,h,c,pr){const lo=Math.min(...S),hi=Math.max(...S),m=Math.floor((S.length-1)*pr)+1;x.strokeStyle=c;x.lineWidth=6;x.lineJoin='round';x.beginPath();for(let i=0;i<m;i++){const px=X+i*w/(S.length-1),py=Y+h-(S[i]-lo)/(hi-lo+1e-9)*h;i?x.lineTo(px,py):x.moveTo(px,py)}x.stroke()}
-function candles(C,X,Y,w,h,pr){const lo=Math.min(...C.map(c=>c[2])),hi=Math.max(...C.map(c=>c[1])),n=C.length,cw=w/n,m=pr*n;const yv=v=>Y+h-(v-lo)/(hi-lo+1e-9)*h;
- C.forEach((k,i)=>{const f=cl(m-i);if(f<=0)return;const[o,H,L,c]=k,up=c>=o,cc=up?GR:RD,px=X+i*cw+cw/2,cur=o+(c-o)*f;x.strokeStyle=cc;x.lineWidth=3;x.beginPath();x.moveTo(px,yv(o+(H-o)*f));x.lineTo(px,yv(o+(L-o)*f));x.stroke();x.fillStyle=cc;const t0=Math.min(yv(o),yv(cur));x.fillRect(px-cw*.3,t0,cw*.6,Math.max(3,Math.abs(yv(cur)-yv(o))))})}
+function candles(C,X,Y,w,h,pr,tt){tt=tt||0;const n=C.length,cw=w/n,m=pr*n;let lo=Math.min(...C.map(c=>c[2])),hi=Math.max(...C.map(c=>c[1]));const pad=(hi-lo)*.08;lo-=pad;hi+=pad;const yv=v=>Y+h-(v-lo)/(hi-lo+1e-9)*h;
+ x.save();x.lineWidth=1.5;x.font='600 19px Poppins,Arial';x.textAlign='right';
+ for(let g=0;g<=3;g++){const gy=Y+g*h/3;x.globalAlpha=DK?.16:.22;x.strokeStyle=DK?'#94a3b8':'#94a3b8';x.setLineDash([4,7]);x.beginPath();x.moveTo(X,gy);x.lineTo(X+w,gy);x.stroke();x.setLineDash([]);x.globalAlpha=DK?.5:.6;x.fillStyle=MUT;x.fillText(Math.round(hi-(hi-lo)*g/3).toLocaleString('en-IN'),X+w,gy-6)}
+ x.restore();
+ const live=pr>=1?(C[n-1][3]-C[n-1][0])*0+Math.sin(tt*7)*(hi-lo)*.006+Math.sin(tt*13)*(hi-lo)*.004:0;
+ // closing-price area under the candles
+ const pts=[];C.forEach((k,i)=>{const f=cl(m-i);if(f>0)pts.push([X+i*cw+cw/2,yv(k[0]+(k[3]-k[0])*f+(i==n-1?live:0))])});
+ if(pts.length>1){const up=C[n-1][3]>=C[0][0],cc=up?GR:RD,g=x.createLinearGradient(0,Y,0,Y+h);g.addColorStop(0,cc+(DK?'44':'33'));g.addColorStop(1,cc+'00');x.save();x.fillStyle=g;x.beginPath();x.moveTo(pts[0][0],Y+h);pts.forEach(q=>x.lineTo(q[0],q[1]));x.lineTo(pts[pts.length-1][0],Y+h);x.closePath();x.fill();x.restore()}
+ // candles: thin wicks, rounded bodies
+ C.forEach((k,i)=>{const f=cl(m-i);if(f<=0)return;const[o,H,L,c0]=k,c=c0+(i==n-1&&pr>=1?live:0),up=c>=o,cc=up?GR:RD,px=X+i*cw+cw/2;
+  const hh=Math.max(H,o,c),ll=Math.min(L,o,c);x.strokeStyle=cc;x.lineWidth=2.2;x.beginPath();x.moveTo(px,yv(o+(hh-o)*f));x.lineTo(px,yv(o+(ll-o)*f));x.stroke();
+  const cur=o+(c-o)*f,t0=Math.min(yv(o),yv(cur)),bh=Math.max(4,Math.abs(yv(cur)-yv(o)));x.fillStyle=cc;rr(px-cw*.32,t0,cw*.64,bh,Math.min(4,cw*.18),cc)});
+ // 5-day average line
+ x.save();x.strokeStyle=BL;x.lineWidth=3;x.globalAlpha=.85;x.lineJoin='round';x.beginPath();let st=false;C.forEach((k,i)=>{if(i<4||cl(m-i)<=0)return;let sm=0;for(let j=i-4;j<=i;j++)sm+=C[j][3];const px=X+i*cw+cw/2,py=yv(sm/5);st?x.lineTo(px,py):x.moveTo(px,py);st=true});x.stroke();x.restore();
+ // last-price tag
+ if(pr>=1){const lv=C[n-1][3]+live,ly=yv(lv),up=lv>=C[n-1][0],cc=up?GR:RD;x.save();x.strokeStyle=cc;x.globalAlpha=.7;x.lineWidth=2;x.setLineDash([8,6]);x.beginPath();x.moveTo(X+(n-1)*cw+cw/2,ly);x.lineTo(X+w+14,ly);x.stroke();x.setLineDash([]);x.restore();
+  const tg=Math.round(lv).toLocaleString('en-IN');x.save();x.font='800 21px Poppins,Arial';const tw=x.measureText(tg).width+22;x.restore();rr(X+w+14-tw,ly-17,tw,34,8,cc);tx(tg,X+w+3,ly+8,21,'#fff','right',800)}}
 function sIdx(t,sd){tx(D.idxTitle||'YESTERDAY\'S CLOSE',540,260,44,INK,'center',900);
  [['NIFTY 50',D.nifty,'nifty'],['BANK NIFTY',D.banknifty,'banknifty'],['SENSEX',D.sensex,'sensex']].forEach((r,i)=>{const p=bk((t-.3-i*.5)/.5);if(p<=0)return;const y=330+i*400,c=nm(r[1].pct)>=0?GR:RD;x.save();x.globalAlpha=cl(p*2);x.translate((1-cl(p))*-600,0);card(50,y,980,350);
   tx(r[0],90,y+80,44,MUT,'left',800);glowTx(tick(nm(r[1].price),2,t,.5+i*.5,1.2),90,y+185,86,INK,'left',1.7+i*.5,t,c);pill((nm(r[1].pct)>=0?'▲ ':'▼ ')+r[1].pct.replace('+',''),90,y+290,40,c+'22',c);
-  (D.candles&&D.candles[r[2]])?candles(D.candles[r[2]],540,y+85,430,185,ez((t-.7-i*.5)/1.5)):spark(D.series[r[2]]||[1,2],560,y+90,400,170,c,ez((t-.7-i*.5)/1.2));x.restore()})}
+  (D.candles&&D.candles[r[2]])?candles(D.candles[r[2]],530,y+50,440,235,ez((t-.7-i*.5)/1.8),t):spark(D.series[r[2]]||[1,2],560,y+90,400,170,c,ez((t-.7-i*.5)/1.2));x.restore()})}
 function sFii(t,sd){tx('WHO WAS BUYING?',540,280,56,INK,'center',900);tx(D.fiiSub||'Institutional money, yesterday',540,340,34,MUT,'center',700);
  const it=[['FII (foreign)',D.fii],['DII (domestic)',D.dii]],mx=Math.max(...it.map(a=>Math.abs(nm(a[1]))),1);
  it.forEach((r,i)=>{const p=bk((t-.4-i*.6)/.5);if(p<=0)return;const y=470+i*430,v=nm(r[1]),c=v>=0?GR:RD;x.save();x.globalAlpha=cl(p*2);x.translate(0,(1-cl(p))*70);card(50,y,980,370);tx(r[0],90,y+90,50,INK,'left',900);
   tx((v>=0?'Net bought':'Net sold'),90,y+150,34,MUT,'left',700);const w=Math.max(40,860*Math.abs(v)/mx)*ez((t-.8-i*.6)/.9);rr(90,y+190,w,70,35,c);tx('₹'+fm(Math.abs(v))+' Cr',90,y+330,64,c,'left',900);x.restore()})}
-function sGlobal(t,sd){tx('GLOBAL MOOD',540,280,60,INK,'center',900);tx('US market, crude, gold and silver',540,340,34,MUT,'center',700);
- D.glob.forEach((g,i)=>{const p=bk((t-.4-i*.5)/.5);if(p<=0)return;const y=430+i*270,up=g.cls==='up',c=up?GR:RD;x.save();x.globalAlpha=cl(p*2);x.translate((1-cl(p))*700,0);card(50,y,980,230);
-  tx(g.icon,130,y+150,84,INK,'center',900);tx(g.name,210,y+98,44,INK,'left',900);tx(g.val,212,y+160,40,BL,'left',900);tx(g.sub,212,y+200,26,MUT,'left',700);pill((up?'▲ ':'▼ ')+g.chip,990,y+135,36,c+'22',c,'right');x.restore()})}
+function sGlobal(t,sd){tx('GLOBAL MOOD',540,280,60,INK,'center',900);tx('US market, crude, gold, silver and bitcoin',540,340,32,MUT,'center',700);
+ const N=D.glob.length,h=N>4?190:230,gp=N>4?208:270,k=h/230;
+ D.glob.forEach((g,i)=>{const p=bk((t-.4-i*.5)/.5);if(p<=0)return;const y=410+i*gp,up=g.cls==='up',c=up?GR:RD;x.save();x.globalAlpha=cl(p*2);x.translate((1-cl(p))*700,0);card(50,y,980,h);
+  tx(g.icon,130,y+h*.65,Math.round(84*k),INK,'center',900);tx(g.name,210,y+h*.43,Math.round(44*k),INK,'left',900);tx(g.val,212,y+h*.70,Math.round(40*k),BL,'left',900);tx(g.sub,212,y+h*.88,Math.round(26*k),MUT,'left',700);pill((up?'▲ ':'▼ ')+g.chip,990,y+h*.59,Math.round(36*k),c+'22',c,'right');x.restore()})}
 function sGift(t,sd){const g=D.gift,v=nm(g.change),c=v>=0?GR:RD;tx('GIFT NIFTY',540,300,60,INK,'center',900);tx('The early signal for the open',540,360,34,MUT,'center',700);
  card(80,450,920,720,40);const a=ez(t/.9),cx0=540,cy0=900,r=260;x.lineWidth=46;x.lineCap='round';x.strokeStyle=LINE;x.beginPath();x.arc(cx0,cy0,r,Math.PI,2*Math.PI);x.stroke();
  const gr=x.createLinearGradient(cx0-r,0,cx0+r,0);gr.addColorStop(0,RD);gr.addColorStop(.5,GD);gr.addColorStop(1,GR);x.strokeStyle=gr;x.globalAlpha=.9;x.beginPath();x.arc(cx0,cy0,r,Math.PI,2*Math.PI);x.stroke();x.globalAlpha=1;

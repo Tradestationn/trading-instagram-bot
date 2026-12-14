@@ -8,6 +8,22 @@ def say(s):  # '25,044.65' -> '25045' for the voice
     return f"{int(n(s) + 0.5):d}"
 def ok(v): return bool(v) and str(v).strip() not in ("", "—", "-")
 
+def rnd(s):
+    """Round figure for the voice: 3 significant digits ('1,30,420' -> 130000)."""
+    v = int(n(s) + 0.5); dg = len(str(abs(v)))
+    if dg > 3: p = 10 ** (dg - 3); v = int(round(v / p) * p)
+    return str(v)
+
+def pct_round(pc):
+    """0.82 -> (0.5 steps) 1.0. Returns (hindi words, hinglish words, english words) or None when basically flat."""
+    r = round(abs(pc) * 2) / 2
+    if r < 0.5: return None
+    if r >= 3: r = float(round(r))
+    hi = {0.5: "आधा", 1.0: "एक", 1.5: "डेढ़", 2.0: "दो", 2.5: "ढाई"}.get(r, str(int(r)))
+    hg = {0.5: "aadha", 1.0: "ek", 1.5: "dedh", 2.0: "do", 2.5: "dhai"}.get(r, str(int(r)))
+    en = {0.5: "half", 1.5: "one and a half", 2.5: "two and a half"}.get(r, str(int(r)) if r == int(r) else str(r))
+    return hi, hg, en
+
 def real_gift(d):
     """Real Gift Nifty only. The 'Opening Mood' stand-in (US futures, e.g. 7105) must never be called Gift Nifty."""
     g = d.get("gift_nifty") or {}
@@ -39,30 +55,49 @@ def glob_rows(d):
         if "US" in c["name"]:
             rows.append(dict(icon="🇺🇸", name="US Markets", val=c["val"], sub="Overnight close", chip=c["val"], cls=c["cls"], k="us")); break
     fx = d.get("usdinr") or (usdinr() if d.get("is_live") else 90.0)
+    if d.get("is_live") and not d.get("commodities"):
+        try:
+            import yfinance as yf
+            from data_fetcher import _commodities
+            d["commodities"] = _commodities(yf)
+        except Exception as e: print("Commodities not available:", e)
+    if not d.get("bitcoin"):
+        if d.get("is_live"):
+            try:
+                import yfinance as yf
+                h = yf.Ticker("BTC-USD").history(period="5d")["Close"].dropna()
+                if len(h) >= 2: d["bitcoin"] = {"price": float(h.iloc[-1]), "pct": float((h.iloc[-1] / h.iloc[-2] - 1) * 100)}
+            except Exception as e: print("Bitcoin not available:", e)
+        else: d["bitcoin"] = {"price": 98450.0, "pct": 1.35}
     for c in (d.get("commodities") or []):
         nm_ = c["name"].upper(); pct = c.get("pct", 0) or 0; usd = n(c["price"])
         if fx is None or not usd: continue
         if "GOLD" in nm_: rows.append(dict(icon="🥇", name="Gold", val=f"₹{usd*fx/31.1035*10:,.0f}", sub="per 10 g · world price in INR (before duty and GST)", chip=f"{pct:+.2f}%", cls="up" if pct >= 0 else "dn", k="gold"))
         elif "SILVER" in nm_: rows.append(dict(icon="🥈", name="Silver", val=f"₹{usd*fx/31.1035*1000:,.0f}", sub="per kg · world price in INR (before duty and GST)", chip=f"{pct:+.2f}%", cls="up" if pct >= 0 else "dn", k="silver"))
         elif "CRUDE" in nm_: rows.append(dict(icon="🛢️", name="Crude Oil", val=f"₹{usd*fx:,.0f}", sub="per barrel · world price in INR", chip=f"{pct:+.2f}%", cls="up" if pct >= 0 else "dn", k="crude"))
-    order = {"us": 0, "crude": 1, "gold": 2, "silver": 3}
+    b = d.get("bitcoin")
+    if b and fx and b.get("price"):
+        lk = b["price"] * fx / 1e5; pct = b.get("pct", 0) or 0
+        rows.append(dict(icon="₿", name="Bitcoin", val=f"${b['price']:,.0f}", sub=f"about ₹{lk:.0f} lakh · last 24 hours", chip=f"{pct:+.2f}%", cls="up" if pct >= 0 else "dn", k="btc", lakh=int(round(lk))))
+    order = {"us": 0, "crude": 1, "gold": 2, "silver": 3, "btc": 4}
     return sorted(rows, key=lambda r: order[r["k"]])
 def glob_voice(G):
     bits = []
     for r in G:
         if r["k"] == "us": bits.append(f"US markets {'rose' if r['cls']=='up' else 'fell'} overnight")
-        elif r["k"] == "crude": bits.append(f"crude oil is {say(r['val'])} rupees a barrel")
-        elif r["k"] == "gold": bits.append(f"gold is {say(r['val'])} rupees per ten grams")
-        elif r["k"] == "silver": bits.append(f"and silver is {say(r['val'])} rupees per kilo")
+        elif r["k"] == "crude": bits.append(f"crude oil is about {rnd(r['val'])} rupees a barrel")
+        elif r["k"] == "gold": bits.append(f"gold is about {rnd(r['val'])} rupees per ten grams")
+        elif r["k"] == "silver": bits.append(f"silver is about {rnd(r['val'])} rupees per kilo")
+        elif r["k"] == "btc": bits.append(f"and bitcoin is about {r['lakh']} lakh rupees")
     return "Overnight: " + ", ".join(bits).replace(", and silver", ", and silver") + "."
 def get_candles(d):
-    """Daily candles (last 12 sessions) for Nifty, Bank Nifty, Sensex. Live: real OHLC from yfinance. Demo: built from the demo closes (labelled demo)."""
+    """Daily candles (last 30 sessions) for Nifty, Bank Nifty, Sensex. Live: real OHLC from yfinance. Demo: built from the demo closes (labelled demo)."""
     out = {}
     if d.get("is_live"):
         try:
             import yfinance as yf
             for k, sym in (("nifty", "^NSEI"), ("banknifty", "^NSEBANK"), ("sensex", "^BSESN")):
-                h = yf.Ticker(sym).history(period="1mo").dropna().tail(12)
+                h = yf.Ticker(sym).history(period="1mo").dropna().tail(30)
                 if len(h) >= 5: out[k] = [[float(r.Open), float(r.High), float(r.Low), float(r.Close)] for r in h.itertuples()]
         except Exception as e:
             print("Candles not available, using line charts:", e)
@@ -78,9 +113,10 @@ def scenes(d):
     S, nf = [], d["nifty"]; up = n(nf["pct"]) >= 0; pc = abs(n(nf["pct"]))
     gh = real_gift(d)
     if ok(gh.get("price")):
-        S.append(("hook", f"Gift Nifty is at {say(gh['price'])}. So, what should you plan for today?", ["gift", "nifty", "plan"]))
+        S.append(("hook", f"Gift Nifty is at about {rnd(gh['price'])}. So, what should you plan for today?", ["gift", "nifty", "plan"]))
     else:
-        S.append(("hook", f"Nifty closed {'up' if up else 'down'} {pc:.2f} percent yesterday. So, what should you plan for today?", ["nifty", "closed", "plan"]))
+        pr_ = pct_round(pc); mv = f"{'up' if up else 'down'} about {pr_[2]} percent" if pr_ else "almost flat"
+        S.append(("hook", f"Nifty closed {mv} yesterday. So, what should you plan for today?", ["nifty", "closed", "plan"]))
     S.append(("idx", f"Nifty ended at {say(nf['price'])}. Bank Nifty at {say(d['banknifty']['price'])}, and Sensex at {say(d['sensex']['price'])}.", ["nifty", "sensex"]))
     f = d.get("fii_dii") or {}
     if ok(f.get("fii")) and ok(f.get("dii")):
@@ -111,11 +147,14 @@ def scenes_hi(d):
     S, nf = [], d["nifty"]; up = n(nf["pct"]) >= 0; pc = abs(n(nf["pct"]))
     gh = real_gift(d)
     if ok(gh.get("price")):
-        S.append(("hook", f"गिफ्ट निफ्टी {say(gh['price'])} पर है। तो आज के लिए आपका प्लान क्या है?", ["gift", "nifty", "plan"],
-                  f"Gift Nifty {say(gh['price'])} par hai. Toh aaj ke liye aapka plan kya hai?"))
+        S.append(("hook", f"गिफ्ट निफ्टी करीब {rnd(gh['price'])} पर है। तो आज के लिए आपका प्लान क्या है?", ["gift", "nifty", "plan"],
+                  f"Gift Nifty karib {rnd(gh['price'])} par hai. Toh aaj ke liye aapka plan kya hai?"))
     else:
-        S.append(("hook", f"निफ्टी कल {pc:.2f} प्रतिशत {'बढ़कर' if up else 'गिरकर'} बंद हुआ। तो आज के लिए आपका प्लान क्या है?", ["nifty", "plan"],
-                  f"Nifty kal {pc:.2f} percent {'badhkar' if up else 'girkar'} band hua. Toh aaj ke liye aapka plan kya hai?"))
+        pr_ = pct_round(pc)
+        mh = f"करीब {pr_[0]} प्रतिशत {'बढ़कर' if up else 'गिरकर'} बंद हुआ" if pr_ else "लगभग सपाट बंद हुआ"
+        mg = f"karib {pr_[1]} percent {'badhkar' if up else 'girkar'} band hua" if pr_ else "lagbhag sapaat band hua"
+        S.append(("hook", f"निफ्टी कल {mh}। तो आज के लिए आपका प्लान क्या है?", ["nifty", "plan"],
+                  f"Nifty kal {mg}. Toh aaj ke liye aapka plan kya hai?"))
     S.append(("idx", f"निफ्टी {say(nf['price'])} पर बंद हुआ। बैंक निफ्टी {say(d['banknifty']['price'])} पर, और सेंसेक्स {say(d['sensex']['price'])} पर।", ["nifty", "sensex"],
               f"Nifty {say(nf['price'])} par band hua. Bank Nifty {say(d['banknifty']['price'])} par, aur Sensex {say(d['sensex']['price'])} par."))
     f = d.get("fii_dii") or {}
@@ -128,10 +167,11 @@ def scenes_hi(d):
         v, c = [], []
         for r in G:
             if r["k"] == "us": v.append(f"रात भर अमेरिकी बाज़ार {'बढ़े' if r['cls']=='up' else 'गिरे'}"); c.append(f"Raat bhar US market {'badhe' if r['cls']=='up' else 'gire'}")
-            elif r["k"] == "crude": v.append(f"कच्चा तेल {say(r['val'])} रुपये प्रति बैरल"); c.append(f"crude oil {say(r['val'])} rupaye prati barrel")
-            elif r["k"] == "gold": v.append(f"सोना {say(r['val'])} रुपये प्रति दस ग्राम"); c.append(f"sona {say(r['val'])} rupaye prati 10 gram")
-            elif r["k"] == "silver": v.append(f"और चाँदी {say(r['val'])} रुपये प्रति किलो"); c.append(f"aur chandi {say(r['val'])} rupaye prati kilo")
-        S.append(("glob", ", ".join(v) + "।", ["crude", "sona", "chandi", "badhe", "gire"], ", ".join(c) + "."))
+            elif r["k"] == "crude": v.append(f"कच्चा तेल करीब {rnd(r['val'])} रुपये प्रति बैरल"); c.append(f"crude oil karib {rnd(r['val'])} rupaye prati barrel")
+            elif r["k"] == "gold": v.append(f"सोना करीब {rnd(r['val'])} रुपये प्रति दस ग्राम"); c.append(f"sona karib {rnd(r['val'])} rupaye prati 10 gram")
+            elif r["k"] == "silver": v.append(f"चाँदी करीब {rnd(r['val'])} रुपये प्रति किलो"); c.append(f"chandi karib {rnd(r['val'])} rupaye prati kilo")
+            elif r["k"] == "btc": v.append(f"और बिटकॉइन करीब {r['lakh']} लाख रुपये"); c.append(f"aur Bitcoin karib {r['lakh']} lakh rupaye")
+        S.append(("glob", ", ".join(v) + "।", ["crude", "sona", "chandi", "bitcoin", "badhe", "gire"], ", ".join(c) + "."))
     ws = d.get("watch_sectors") or []
     if ws:
         upn = [w["name"] for w in ws if w.get("tone") == "up"][:2]; dnn = [w["name"] for w in ws if w.get("tone") != "up"][:2]
