@@ -111,12 +111,7 @@ def get_candles(d):
 
 def scenes(d):
     S, nf = [], d["nifty"]; up = n(nf["pct"]) >= 0; pc = abs(n(nf["pct"]))
-    gh = real_gift(d)
-    if ok(gh.get("price")):
-        S.append(("hook", f"Gift Nifty is at about {rnd(gh['price'])}. So, what should you plan for today?", ["gift", "nifty", "plan"]))
-    else:
-        pr_ = pct_round(pc); mv = f"{'up' if up else 'down'} about {pr_[2]} percent" if pr_ else "almost flat"
-        S.append(("hook", f"Nifty closed {mv} yesterday. So, what should you plan for today?", ["nifty", "closed", "plan"]))
+    S.append(("hook", "The whole market in sixty seconds: Nifty, FII, gold, bitcoin, and today's levels.", ["nifty", "gold", "bitcoin", "levels"], None, ["Nifty", "FII", "gold", "bitcoin", "levels"]))
     S.append(("idx", f"Nifty ended at {say(nf['price'])}. Bank Nifty at {say(d['banknifty']['price'])}, and Sensex at {say(d['sensex']['price'])}.", ["nifty", "sensex"]))
     f = d.get("fii_dii") or {}
     if ok(f.get("fii")) and ok(f.get("dii")):
@@ -145,23 +140,15 @@ HI_SECT = {"PSU BANK": "पीएसयू बैंक", "PHARMA": "फार�
 def hs(name): return HI_SECT.get(name.upper().replace("NIFTY ", "").strip(), name.title())
 def scenes_hi(d):
     S, nf = [], d["nifty"]; up = n(nf["pct"]) >= 0; pc = abs(n(nf["pct"]))
-    gh = real_gift(d)
-    if ok(gh.get("price")):
-        S.append(("hook", f"गिफ्ट निफ्टी करीब {rnd(gh['price'])} पर है। तो आज के लिए आपका प्लान क्या है?", ["gift", "nifty", "plan"],
-                  f"Gift Nifty karib {rnd(gh['price'])} par hai. Toh aaj ke liye aapka plan kya hai?"))
-    else:
-        pr_ = pct_round(pc)
-        mh = f"करीब {pr_[0]} प्रतिशत {'बढ़कर' if up else 'गिरकर'} बंद हुआ" if pr_ else "लगभग सपाट बंद हुआ"
-        mg = f"karib {pr_[1]} percent {'badhkar' if up else 'girkar'} band hua" if pr_ else "lagbhag sapaat band hua"
-        S.append(("hook", f"निफ्टी कल {mh}। तो आज के लिए आपका प्लान क्या है?", ["nifty", "plan"],
-                  f"Nifty kal {mg}. Toh aaj ke liye aapka plan kya hai?"))
+    S.append(("hook", "साठ सेकंड में पूरा बाज़ार: निफ्टी, एफ़आईआई, सोना, बिटकॉइन, और आज के लेवल।", ["nifty", "fii", "sona", "bitcoin", "levels"],
+              "Market in 60 seconds: Nifty, FII, Sona, Bitcoin, aur aaj ke levels.", ["निफ्टी", "एफ़आईआई", "सोना", "बिटकॉइन", "लेवल"]))
     S.append(("idx", f"निफ्टी {say(nf['price'])} पर बंद हुआ। बैंक निफ्टी {say(d['banknifty']['price'])} पर, और सेंसेक्स {say(d['sensex']['price'])} पर।", ["nifty", "sensex"],
-              f"Nifty {say(nf['price'])} par band hua. Bank Nifty {say(d['banknifty']['price'])} par, aur Sensex {say(d['sensex']['price'])} par."))
+              f"Nifty {say(nf['price'])} par band hua. Bank Nifty {say(d['banknifty']['price'])} par, aur Sensex {say(d['sensex']['price'])} par.", ["निफ्टी", "बैंक निफ्टी", "सेंसेक्स"]))
     f = d.get("fii_dii") or {}
     if ok(f.get("fii")) and ok(f.get("dii")):
         fb, db = n(f["fii"]) >= 0, n(f["dii"]) >= 0
         S.append(("fii", f"एफ़आईआई ने {abs(round(n(f['fii'])))} करोड़ रुपये की {'खरीदारी' if fb else 'बिकवाली'} की, और डीआईआई ने {abs(round(n(f['dii'])))} करोड़ की {'खरीदारी' if db else 'बिकवाली'}।", ["fii", "dii"],
-                  f"FII ne {abs(round(n(f['fii'])))} crore ki {'kharidari' if fb else 'bikwali'} ki, aur DII ne {abs(round(n(f['dii'])))} crore ki {'kharidari' if db else 'bikwali'}."))
+                  f"FII ne {abs(round(n(f['fii'])))} crore ki {'kharidari' if fb else 'bikwali'} ki, aur DII ne {abs(round(n(f['dii'])))} crore ki {'kharidari' if db else 'bikwali'}.", ["एफ़आईआई", "डीआईआई"]))
     G = glob_rows(d)
     if G:
         v, c = [], []
@@ -171,20 +158,21 @@ def scenes_hi(d):
             elif r["k"] == "gold": v.append(f"सोना करीब {rnd(r['val'])} रुपये प्रति दस ग्राम"); c.append(f"sona karib {rnd(r['val'])} rupaye prati 10 gram")
             elif r["k"] == "silver": v.append(f"चाँदी करीब {rnd(r['val'])} रुपये प्रति किलो"); c.append(f"chandi karib {rnd(r['val'])} rupaye prati kilo")
             elif r["k"] == "btc": v.append(f"और बिटकॉइन करीब {r['lakh']} लाख रुपये"); c.append(f"aur Bitcoin karib {r['lakh']} lakh rupaye")
-        S.append(("glob", ", ".join(v) + "।", ["crude", "sona", "chandi", "bitcoin", "badhe", "gire"], ", ".join(c) + "."))
+        gk = {"us": "अमेरिकी", "crude": "कच्चा तेल", "gold": "सोना", "silver": "चाँदी", "btc": "बिटकॉइन"}
+        S.append(("glob", ", ".join(v) + "।", ["crude", "sona", "chandi", "bitcoin", "badhe", "gire"], ", ".join(c) + ".", [gk[r["k"]] for r in G]))
     ws = d.get("watch_sectors") or []
     if ws:
         upn = [w["name"] for w in ws if w.get("tone") == "up"][:2]; dnn = [w["name"] for w in ws if w.get("tone") != "up"][:2]
         pv, pcp = [], []
         if upn: pv.append(" और ".join(hs(x) for x in upn) + " में मज़बूती दिखी"); pcp.append(" aur ".join(nice(x) for x in upn) + " mein mazbooti dikhi")
         if dnn: pv.append(" और ".join(hs(x) for x in dnn) + " में कमज़ोरी"); pcp.append(" aur ".join(nice(x) for x in dnn) + " mein kamzori")
-        S.append(("sect", "आज देखने लायक सेक्टर: " + ", जबकि ".join(pv) + "।", ["mazbooti", "kamzori"], "Aaj dekhne layak sectors: " + ", jabki ".join(pcp) + "."))
+        S.append(("sect", "आज देखने लायक सेक्टर: " + ", जबकि ".join(pv) + "।", ["mazbooti", "kamzori"], "Aaj dekhne layak sectors: " + ", jabki ".join(pcp) + ".", [hs(x) for x in upn + dnn]))
     L = d.get("nifty_levels") or {}
     if L:
         S.append(("lvl", f"निफ्टी के लिए सपोर्ट {say(L['s1'])} और {say(L['s2'])} के पास है। रेज़िस्टेंस {say(L['r1'])} और {say(L['r2'])} के पास।", ["support", "resistance"],
-                  f"Nifty ke liye support {say(L['s1'])} aur {say(L['s2'])} ke paas hai. Resistance {say(L['r1'])} aur {say(L['r2'])} ke paas."))
+                  f"Nifty ke liye support {say(L['s1'])} aur {say(L['s2'])} ke paas hai. Resistance {say(L['r1'])} aur {say(L['r2'])} ke paas.", ["सपोर्ट", "रेज़िस्टेंस"]))
         S.append(("plan", f"अगर निफ्टी {say(L['r1'])} के ऊपर टिकता है, तो अगला लेवल {say(L['r2'])} है। अगर {say(L['s1'])} के नीचे फिसलता है, तो {say(L['s2'])} देखिए। ये सिर्फ़ देखने के लेवल हैं, सलाह नहीं।", ["upar", "neeche"],
-                  f"Agar Nifty {say(L['r1'])} ke upar tikta hai, toh agla level {say(L['r2'])} hai. Agar {say(L['s1'])} ke neeche phisalta hai, toh {say(L['s2'])} dekhiye. Ye sirf dekhne ke levels hain, salah nahin."))
+                  f"Agar Nifty {say(L['r1'])} ke upar tikta hai, toh agla level {say(L['r2'])} hai. Agar {say(L['s1'])} ke neeche phisalta hai, toh {say(L['s2'])} dekhiye. Ye sirf dekhne ke levels hain, salah nahin.", ["ऊपर टिकता", "नीचे फिसलता"]))
     S.append(("cta", "इसे शेयर कीजिए, और शाम चार बजे के मार्केट रैप के लिए फॉलो कीजिए।", ["share", "follow"], "Ise share kijiye, aur 4 PM ke market wrap ke liye follow kijiye."))
     return S
 
@@ -345,10 +333,13 @@ def render_morning(d, out=None, engine="auto", lang=None):
     else:
         res, nm_ = synth_all(S, out, engine)
     files, starts, sc, t = [], [], [], 0.0
+    from explain_more import _beats
     for (sid, text, hi, *rest), (pth, dur) in zip(S, res):
-        cap = rest[0] if rest else None
+        cap = rest[0] if rest else None; keys = rest[1] if len(rest) > 1 else None
         files.append(pth); starts.append(t)
-        sd = max(dur + 0.9, 3.6); sc.append(dict(id=sid, s=round(t, 3), e=round(t + sd, 3), text=text, hi=hi, cap=cap)); t += sd
+        try: beats = _beats(pth, hindi_numbers(text), len(keys), keys) if keys else []
+        except Exception as e: print("beats skipped:", e); beats = []
+        sd = max(dur + 0.9, 3.6); sc.append(dict(id=sid, s=round(t, 3), e=round(t + sd, 3), text=text, hi=hi, cap=cap, beats=beats)); t += sd
     print("voice:", nm_, "| scenes:", [round(s["e"] - s["s"], 1) for s in sc], "| total", round(t, 1))
     gv = real_gift(d)
     D = dict(sc=sc, dur=t, date=(d["date"].get("short_date") or d["date"].get("day_str") if isinstance(d.get("date"), dict) else str(d.get("date", ""))), nifty=d["nifty"], banknifty=d["banknifty"], sensex=d["sensex"], series=d.get("index_series") or {},
@@ -356,6 +347,8 @@ def render_morning(d, out=None, engine="auto", lang=None):
              top=d.get("top_performers") or [], weak=d.get("weak_sectors") or [], lv=d.get("nifty_levels") or {})
     D["glob"] = glob_rows(d); D["watch"] = [dict(name=nice(w["name"]), tone=w.get("tone"), why=("Strong momentum into today" if w.get("tone") == "up" else "Weak momentum into today")) for w in (d.get("watch_sectors") or [])]; D["candles"] = get_candles(d)
     D["theme"] = os.environ.get("THEME_MORNING", "").strip() or "light"
+    D["h60"] = True
+    D["watch"] = sorted(D["watch"], key=lambda w: 0 if w.get("tone") == "up" else 1)
     html = open(os.path.join(HERE, "template_xplain.html"), encoding="utf-8").read().replace("__DATA__", json.dumps(D))
     open(out + "/p.html", "w", encoding="utf-8").write(html)
     from playwright.sync_api import sync_playwright
