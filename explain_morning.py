@@ -292,6 +292,8 @@ def hindi_numbers(text):
         raw = m.group(0).replace(",", ""); 
         if "." in raw:
             a, b = raw.split("."); return hindi_int(a or 0) + " दशमलव " + " ".join(_H[int(c)] for c in b)
+        if "," not in m.group(0) and len(raw) == 4 and 1100 <= int(raw) <= 1999:   # years / round numbers: 1957 -> उन्नीस सौ सत्तावन
+            r_ = int(raw[2:]); return hindi_int(int(raw[:2])) + " सौ" + ("" if r_ == 0 else " " + _H[r_])
         return hindi_int(raw)
     return re.sub(r"\d[\d,]*(?:\.\d+)?", f, text)
 

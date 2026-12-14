@@ -29,14 +29,14 @@ function liveBG(t,sc){const C=D.candles&&D.candles.nifty,S=(D.series&&D.series.n
  for(let i=0;i<m;i++){const px=-40+i*1160/(n-1),py=1450-(pts[i]-lo)/(hi-lo+1e-9)*900;i?x.lineTo(px,py):x.moveTo(px,py);ex=px;ey=py}x.stroke();
  x.globalAlpha=DK?.5:.3;x.fillStyle=c;x.beginPath();x.arc(ex,ey,12+5*Math.sin(t*8),0,7);x.fill();x.restore()}
 // ---- scenes
-function sHook60(t,sd,sc){BT=(sc&&sc.beats)||[];const a=ez(t/.6);x.globalAlpha=a;pill(D.label||'MORNING OUTLOOK',540,330,34,BL,'#fff','center');x.globalAlpha=1;
- const q=bk((t-.1)/.6);x.save();x.globalAlpha=cl(q*2);x.translate(540,520);x.scale(.85+.15*cl(q),.85+.15*cl(q));tx('MARKET IN',0,0,110,INK,'center',900);x.restore();x.globalAlpha=1;
+function sHook60(t,sd,sc){BT=(sc&&sc.beats)||[];const H=(typeof D.h60==='object')?D.h60:{};const a=ez(t/.6);x.globalAlpha=a;pill(D.label||'MORNING OUTLOOK',540,330,34,BL,'#fff','center');x.globalAlpha=1;
+ const q=bk((t-.1)/.6);x.save();x.globalAlpha=cl(q*2);x.translate(540,520);x.scale(.85+.15*cl(q),.85+.15*cl(q));tx(H.title||'MARKET IN',0,0,(H.title||'MARKET IN').length>12?88:110,INK,'center',900);x.restore();x.globalAlpha=1;
  const cx=540,cy=830,R=170,pr=cl((t-.3)/Math.max(1,sd-1.2));x.save();x.lineWidth=26;x.strokeStyle=LINE;x.beginPath();x.arc(cx,cy,R,0,7);x.stroke();x.strokeStyle=BL;x.lineCap='round';x.beginPath();x.arc(cx,cy,R,-Math.PI/2,-Math.PI/2+Math.PI*2*pr);x.stroke();
  x.fillStyle=BL;x.beginPath();x.arc(cx+Math.cos(-Math.PI/2+Math.PI*2*pr)*R,cy+Math.sin(-Math.PI/2+Math.PI*2*pr)*R,20,0,7);x.fill();x.fillRect(cx-22,cy-R-62,44,22);x.restore();
  const sec=Math.max(0,Math.round(60*(1-pr)));glowTx(String(sec),cx,cy+48,150,INK,'center',.2,t);tx('SECONDS',cx,cy+112,34,MUT,'center',800);
- const ch=[['📈','Nifty'],['🌍','FII / DII'],['🥇','Gold & Silver'],['₿','Bitcoin'],['🎯','Today\'s Levels']],pos=[[200,1170],[540,1170],[880,1170],[370,1320],[710,1320]];
+ const ch=H.chips||[['📈','Nifty'],['🌍','FII / DII'],['🥇','Gold & Silver'],['₿','Bitcoin'],['🎯','Today\'s Levels']],pos=[[200,1170],[540,1170],[880,1170],[370,1320],[710,1320]];
  ch.forEach((c,i)=>{const t0=T(i,.9+i*.7),p=bk((t-t0)/.5);if(p<=0)return;const [px,py]=pos[i],on=act(i,ch.length,t),sc_=cl(p);x.save();x.globalAlpha=cl(p*2);x.translate(px,py);x.scale(.7+.3*sc_,.7+.3*sc_);if(on)x.scale(1+.04*Math.sin((t-t0)*8),1+.04*Math.sin((t-t0)*8));
-  rr(-150,-58,300,116,58,on?BL+'22':CARDF,on?BL:LINE,on?5:3);tx(c[0],-106,16,46,INK,'center',900);tx(c[1],28,12,c[1].length>12?27:(c[1].length>9?31:36),INK,'center',900);x.restore();sparks(px,py,t0,t,BL)})}
+  rr(-150,-58,300,116,58,on?BL+'22':CARDF,on?BL:LINE,on?5:3);tx(c[0],-106,16,46,INK,'center',900);tx(c[1],28,12,c[1].length>14?25:(c[1].length>12?27:(c[1].length>9?31:36)),INK,'center',900);x.restore();sparks(px,py,t0,t,BL)})}
 function sHook(t,sd,sc){if(D.h60){sHook60(t,sd,sc);return}const g=D.gift||{},has=g.price&&String(g.price).trim()!==''&&String(g.price).trim()!=='—';
  const a=ez(t/.6);x.globalAlpha=a;pill(D.label||'MORNING OUTLOOK',540,330,34,BL,'#fff','center');x.globalAlpha=1;
  if(has){const v=nm(g.change),c=v>=0?GR:RD;const p=bk((t-.2)/.6);x.save();x.globalAlpha=cl(p*2);x.translate(540,560);x.scale(.8+.2*cl(p),.8+.2*cl(p));tx('GIFT NIFTY AT',0,0,100,INK,'center',900);x.restore();x.globalAlpha=1;
@@ -100,18 +100,18 @@ function sCta(t,sd){const c=D.cta||{a:'SHARE THIS',b:'WITH A TRADING FRIEND',not
  x.globalAlpha=ez((t-1.2)/.5);tx('@tradestationn',540,1210,60,INK,'center',900);tx(c.note,540,1290,44,MUT,'center',700);x.globalAlpha=1}
 
 function bars2(list,X,Y,w,c,t,d0,mx){list.forEach((q,i)=>{const p=bk((t-d0-i*.35)/.5);if(p<=0)return;const y=Y+i*118;x.save();x.globalAlpha=cl(p*2);tx(q.name,X,y+34,40,INK,'left',900);const bw=Math.max(40,w*Math.abs(nm(q.pct))/mx)*ez((t-d0-.2-i*.35)/.8);rr(X,y+52,bw,40,20,c);tx(q.pct,X+bw+16,y+86,40,c,'left',900);x.restore()})}
-function sSm(t,sd){tx('SECTOR MOVES',540,270,60,INK,'center',900);tx('How sectors closed today',540,330,34,MUT,'center',700);const all=D.top.concat(D.weak),mx=Math.max(...all.map(q=>Math.abs(nm(q.pct))),.5);
- card(50,380,980,520);pill('STRONGEST',90,450,34,GR+'22',GR);bars2(D.top.slice(0,3),90,490,600,GR,t,.3,mx);
- card(50,940,980,520);pill('WEAKEST',90,1010,34,RD+'22',RD);bars2(D.weak.slice(0,3),90,1050,600,RD,t,2.2,mx)}
-function sMov(t,sd){tx('STOCK MOVERS',540,270,60,INK,'center',900);tx('Biggest moves in the Nifty 50',540,330,34,MUT,'center',700);
- [[D.gain,'TOP GAINERS',GR,380],[D.lose,'TOP LOSERS',RD,940]].forEach(([L,lab,c,y0],k)=>{card(50,y0,980,520);pill(lab,90,y0+70,34,c+'22',c);L.slice(0,3).forEach((q,i)=>{const p=bk((t-.3-k*2-i*.4)/.5);if(p<=0)return;const y=y0+110+i*130;x.save();x.globalAlpha=cl(p*2);x.translate((1-cl(p))*-500,0);
+function sSm(t,sd,sc){BT=(sc&&sc.beats)||[];tx('SECTOR MOVES',540,270,60,INK,'center',900);tx('How sectors closed today',540,330,34,MUT,'center',700);const all=D.top.concat(D.weak),mx=Math.max(...all.map(q=>Math.abs(nm(q.pct))),.5);
+ card(50,380,980,520);pill('STRONGEST',90,450,34,GR+'22',GR);bars2(D.top.slice(0,3),90,490,600,GR,t,T(0,.3),mx);
+ card(50,940,980,520);pill('WEAKEST',90,1010,34,RD+'22',RD);bars2(D.weak.slice(0,3),90,1050,600,RD,t,T(1,2.2),mx)}
+function sMov(t,sd,sc){BT=(sc&&sc.beats)||[];tx('STOCK MOVERS',540,270,60,INK,'center',900);tx('Biggest moves in the Nifty 50',540,330,34,MUT,'center',700);
+ [[D.gain,'TOP GAINERS',GR,380],[D.lose,'TOP LOSERS',RD,940]].forEach(([L,lab,c,y0],k)=>{card(50,y0,980,520);pill(lab,90,y0+70,34,c+'22',c);L.slice(0,3).forEach((q,i)=>{const p=bk((t-T(k,.3+k*2)-i*.4)/.5);if(p<=0)return;const y=y0+110+i*130;x.save();x.globalAlpha=cl(p*2);x.translate((1-cl(p))*-500,0);
   rr(90,y,900,112,26,c+'14');tx(q.name,120,y+72,46,INK,'left',900);pill((k?'▼ ':'▲ ')+q.pct.replace(/[+-]/,''),960,y+66,38,c+'22',c,'right');x.restore()})})}
-function sBrd(t,sd){tx('MARKET BREADTH',540,270,60,INK,'center',900);tx('Stocks rose vs fell, and who bought',540,330,34,MUT,'center',700);const b=D.breadth||{adv:0,dec:0,total:50},tot=Math.max(1,b.adv+b.dec);const w=ez((t-.4)/1);
+function sBrd(t,sd,sc){BT=(sc&&sc.beats)||[];tx('MARKET BREADTH',540,270,60,INK,'center',900);tx('Stocks rose vs fell, and who bought',540,330,34,MUT,'center',700);const b=D.breadth||{adv:0,dec:0,total:50},tot=Math.max(1,b.adv+b.dec);const w=ez((t-T(0,.4))/1);
  card(50,380,980,400,36);tx(String(Math.round(b.adv*w)),270,570,140,GR,'center',900);tx('ADVANCED',270,630,34,GR,'center',900);tx(String(Math.round(b.dec*w)),810,570,140,RD,'center',900);tx('DECLINED',810,630,34,RD,'center',900);
  rr(90,680,900,56,28,RD+'55');rr(90,680,900*b.adv/tot*w,56,28,GR);
- const T0=Math.min(3.2,sd*.3);if(t>T0){const f=D.fii!=null&&String(D.fii)!=='0',fv=nm(D.fii),dv=nm(D.dii),mx=Math.max(Math.abs(fv),Math.abs(dv),1),q=ez((t-T0)/.6);
+ const T0=BT.length>=2?BT[1]:Math.min(3.2,sd*.3);if(t>T0){const f=D.fii!=null&&String(D.fii)!=='0',fv=nm(D.fii),dv=nm(D.dii),mx=Math.max(Math.abs(fv),Math.abs(dv),1),q=ez((t-T0)/.6);
   x.globalAlpha=q;tx('WHO BOUGHT? WHO SOLD?',540,850,40,INK,'center',900);x.globalAlpha=1;
-  [['FII','Foreign investors',fv,0],['DII','Domestic institutions',dv,1]].forEach(r=>{const p=bk((t-T0-.3-r[3]*.6)/.5);if(p<=0)return;const y=875+r[3]*295,v=r[2],c=v>=0?GR:RD;x.save();x.globalAlpha=cl(p*2);x.translate((1-cl(p))*(r[3]?500:-500),0);card(50,y,980,270,36,c);
+  [['FII','Foreign investors',fv,0],['DII','Domestic institutions',dv,1]].forEach(r=>{const p=bk((t-(r[3]&&BT.length>=3?BT[2]:T0+.3+r[3]*.6))/.5);if(p<=0)return;const y=875+r[3]*295,v=r[2],c=v>=0?GR:RD;x.save();x.globalAlpha=cl(p*2);x.translate((1-cl(p))*(r[3]?500:-500),0);card(50,y,980,270,36,c);
    x.fillStyle=c+'22';x.beginPath();x.arc(150,y+90,58,0,7);x.fill();tx(r[0],150,y+106,42,c,'center',900);tx(r[1],240,y+72,36,MUT,'left',800);pill(v>=0?'▲ NET BOUGHT':'▼ NET SOLD',240,y+135,34,c+'22',c);
    tx('₹'+fm(Math.abs(v)*ez((t-T0-.5-r[3]*.6)/1),0)+' Cr',990,y+135,52,INK,'right',900);const bw=Math.max(30,880*Math.abs(v)/mx)*ez((t-T0-.6-r[3]*.6)/1);rr(90,y+195,880,32,16,LINE);rr(90,y+195,bw,32,16,c);x.restore()})}}
 function sQT(t,sd){const q=bk(t/.6);x.save();x.globalAlpha=cl(q*2);x.translate(540,640);x.scale(.8+.2*cl(q),.8+.2*cl(q));tx('TRADING',0,0,120,INK,'center',900);tx('QUIZ',0,150,190,BL,'center',900);x.restore();x.globalAlpha=1;

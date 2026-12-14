@@ -111,38 +111,40 @@ def _base(d):
 # ------------------------------------------------------------------ 4 PM closing
 def closing_scenes(d):
     nf = d["nifty"]; up = n(nf["pct"]) >= 0; pc = abs(n(nf["pct"])); S = []
-    S.append(("hook", f"निफ्टी आज {pc:.2f} प्रतिशत {'बढ़कर' if up else 'गिरकर'} बंद हुआ। तो आज का दिन आपके लिए कैसा रहा?", ["nifty"],
-              f"Nifty aaj {pc:.2f} percent {'badhkar' if up else 'girkar'} band hua. Toh aaj ka din aapke liye kaisa raha?"))
+    bv = lambda keys: {"viz": {"type": "beat", "items": [["", "", "", k] for k in keys]}}
+    S.append(("hook", "साठ सेकंड में आज का पूरा मार्केट रैप: निफ्टी, सेक्टर, टॉप मूवर्स, एफ़आईआई और कल के लेवल।", ["nifty", "sector", "movers", "fii", "levels"],
+              "Aaj ka market wrap, 60 seconds mein: Nifty, sectors, top movers, FII aur kal ke levels.", bv(["निफ्टी", "सेक्टर", "टॉप मूवर्स", "एफ़आईआई", "लेवल"])))
     S.append(("idx", f"निफ्टी {say(nf['price'])} पर बंद हुआ। बैंक निफ्टी {say(d['banknifty']['price'])} पर, और सेंसेक्स {say(d['sensex']['price'])} पर।", ["nifty", "sensex"],
-              f"Nifty {say(nf['price'])} par band hua. Bank Nifty {say(d['banknifty']['price'])} par, aur Sensex {say(d['sensex']['price'])} par."))
+              f"Nifty {say(nf['price'])} par band hua. Bank Nifty {say(d['banknifty']['price'])} par, aur Sensex {say(d['sensex']['price'])} par.", bv(["निफ्टी", "बैंक निफ्टी", "सेंसेक्स"])))
     tp, wk = (d.get("top_performers") or [])[:2], (d.get("weak_sectors") or [])[:2]
     if tp or wk:
         v, c = [], []
         if tp: v.append(" और ".join(hs(x["name"]) for x in tp) + " सबसे आगे रहे"); c.append(" aur ".join(nice(x["name"]) for x in tp) + " sabse aage rahe")
         if wk: v.append(" और ".join(hs(x["name"]) for x in wk) + " सबसे कमज़ोर रहे"); c.append(" aur ".join(nice(x["name"]) for x in wk) + " sabse kamzor rahe")
-        S.append(("sm", "सेक्टर में " + ", जबकि ".join(v) + "।", ["aage", "kamzor"], "Sectors mein " + ", jabki ".join(c) + "."))
+        S.append(("sm", "सेक्टर में " + ", जबकि ".join(v) + "।", ["aage", "kamzor"], "Sectors mein " + ", jabki ".join(c) + ".", bv([k_ for k_ in ([hs(tp[0]["name"])] if tp else []) + ([hs(wk[0]["name"])] if wk else [])])))
     g, l = (d.get("top_gainers") or [])[:2], (d.get("top_losers") or [])[:2]
     if g and l:
         S.append(("mov", "निफ्टी पचास में सबसे ज़्यादा बढ़त " + " और ".join(x["name"].title() for x in g) + " में रही, और सबसे ज़्यादा गिरावट " + " और ".join(x["name"].title() for x in l) + " में।", ["gainers", "losers"],
-                  "Nifty 50 mein sabse zyada badhat " + " aur ".join(x["name"].title() for x in g) + " mein rahi, aur sabse zyada giravat " + " aur ".join(x["name"].title() for x in l) + " mein."))
+                  "Nifty 50 mein sabse zyada badhat " + " aur ".join(x["name"].title() for x in g) + " mein rahi, aur sabse zyada giravat " + " aur ".join(x["name"].title() for x in l) + " mein.", bv([g[0]["name"].title(), l[0]["name"].title()])))
     b = d.get("breadth") or {}; f = d.get("fii_dii") or {}
     if b.get("adv") is not None and b.get("dec") is not None:
+        bk_ = ["आज"]
         t_ = f"आज {b['adv']} शेयर बढ़े और {b['dec']} गिरे।"; c_ = f"Aaj {b['adv']} shares badhe aur {b['dec']} gire."
         if ok(f.get("fii")) and ok(f.get("dii")):
-            fb, db = n(f["fii"]) >= 0, n(f["dii"]) >= 0
+            fb, db = n(f["fii"]) >= 0, n(f["dii"]) >= 0; bk_ += ["एफ़आईआई", "डीआईआई"]
             t_ += f" एफ़आईआई ने {abs(round(n(f['fii'])))} करोड़ की {'खरीदारी' if fb else 'बिकवाली'} की, और डीआईआई ने {abs(round(n(f['dii'])))} करोड़ की {'खरीदारी' if db else 'बिकवाली'}।"
             c_ += f" FII ne {abs(round(n(f['fii'])))} crore ki {'kharidari' if fb else 'bikwali'} ki, aur DII ne {abs(round(n(f['dii'])))} crore ki {'kharidari' if db else 'bikwali'}."
-        S.append(("brd", t_, ["badhe", "gire"], c_))
+        S.append(("brd", t_, ["badhe", "gire"], c_, bv(bk_)))
     L = d.get("nifty_levels") or {}
     if L:
         S.append(("lvl", f"कल के लिए निफ्टी का सपोर्ट {say(L['s1'])} और {say(L['s2'])} के पास है। रेज़िस्टेंस {say(L['r1'])} और {say(L['r2'])} के पास। ये सिर्फ़ देखने के लेवल हैं, सलाह नहीं।", ["support", "resistance"],
-                  f"Kal ke liye Nifty ka support {say(L['s1'])} aur {say(L['s2'])} ke paas hai. Resistance {say(L['r1'])} aur {say(L['r2'])} ke paas. Ye sirf dekhne ke levels hain, salah nahin."))
+                  f"Kal ke liye Nifty ka support {say(L['s1'])} aur {say(L['s2'])} ke paas hai. Resistance {say(L['r1'])} aur {say(L['r2'])} ke paas. Ye sirf dekhne ke levels hain, salah nahin.", bv(["सपोर्ट", "रेज़िस्टेंस"])))
     S.append(("cta", "इसे शेयर कीजिए, और कल सुबह आठ बजे के मार्केट आउटलुक के लिए फॉलो कीजिए।", ["share", "follow"], "Ise share kijiye, aur kal subah 8 AM ke market outlook ke liye follow kijiye."))
     return S
 
 def render_closing(d, out=None, engine="auto"):
     out = out or os.path.join(HERE, "out_xclosing"); S = closing_scenes(d); D = _base(d)
-    D.update(label="MARKET WRAP", idxTitle="TODAY'S CLOSE", hookQ=["So, how did", "today treat you?"], lvlTitle="LEVELS FOR TOMORROW", lvlSub="Where price may react next session", fiiSub="Institutional money, today",
+    D.update(h60={"title": "MARKET WRAP IN", "chips": [["📈", "Nifty"], ["🏭", "Sectors"], ["🚀", "Top Movers"], ["🌍", "FII / DII"], ["🎯", "Key Levels"]]}, label="MARKET WRAP", idxTitle="TODAY'S CLOSE", hookQ=["So, how did", "today treat you?"], lvlTitle="LEVELS FOR TOMORROW", lvlSub="Where price may react next session", fiiSub="Institutional money, today",
              gain=[dict(name=nice(x["name"]), pct=str(x["pct"])) for x in (d.get("top_gainers") or [])], lose=[dict(name=nice(x["name"]), pct=str(x["pct"])) for x in (d.get("top_losers") or [])],
              breadth=d.get("breadth") or {}, vix=d.get("vix") or {}, cta=dict(a="SHARE THIS", b="WITH A TRADING FRIEND", note="Next: morning outlook at 8 AM"))
     for k in ("top", "weak"): D[k] = [dict(name=nice(x["name"]), pct=str(x["pct"])) for x in D[k]]
