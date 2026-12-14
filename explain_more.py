@@ -76,7 +76,7 @@ def _render(slot, S, D, out, engine, name):
         sd = max(dur + 0.9, 3.6); files.append(p); starts.append(t)
         viz = (extra or {}).get("viz") or {}
         ni = len(viz.get("items") or viz.get("lines") or viz.get("rows") or []) if isinstance(viz, dict) else 0
-        keys = [(q[3] if len(q) > 3 and isinstance(q[3], str) else None) for q in (viz.get('items') or [])] if isinstance(viz, dict) else []
+        keys = [(q[3] if isinstance(q, (list, tuple)) and len(q) > 3 and isinstance(q[3], str) else None) for q in (viz.get('items') or viz.get('rows') or [])] if isinstance(viz, dict) else []
         try: beats = _beats(p, M.hindi_numbers(text), ni, keys) if ni else []
         except Exception as e: print("beats skipped:", e); beats = []
         sc.append(dict(id=sid, s=round(t, 3), e=round(t + sd, 3), text=text, hi=hi, cap=cap, x=extra, beats=beats)); t += sd
@@ -153,17 +153,23 @@ def quiz_scenes(q):
     opts = [re.sub(r"^\s*[A-Da-d][\.\)]\s*", "", o) for o in q["options"]]; ans = "ABCD".index(q["answer"].strip().upper()[0])
     cap_o = " ".join(f"{'ABCD'[i]}. {o}." for i, o in enumerate(opts))
     bv = lambda keys: {"viz": {"type": "beat", "items": [["", "", "", k] for k in keys]}}
-    S = [("qt", "ट्रेडिंग क्विज़ का समय! देखते हैं आपको कितना आता है।", [], "Trading quiz time! Dekhte hain aapko kitna aata hai."),
+    from quiz_explain import explain_for
+    ex = explain_for(q["question"])
+    L = 'ए बी सी डी'.split()[ans]
+    S = [("qt", "ट्रेडिंग क्विज़ का समय! देखते हैं आपको कितना आता है।", [], "Trading quiz time!"),
          ("qq", q["question"], [], q["question"]),
          ("qo", cap_o, [], cap_o, bv([f"{'ABCD'[i]}. {o}" for i, o in enumerate(opts)])),
-         ("qk", "अब सोचिए। पाँच। चार। तीन। दो। एक।", [], "Ab sochiye. 5, 4, 3, 2, 1.", bv(["पाँच।", "चार।", "तीन।", "दो।", "एक।"])),
-         ("qa", f"सही जवाब है {'ए बी सी डी'.split()[ans]}। {opts[ans]}। {q.get('explanation', '')}", [], f"Sahi jawab hai {'ABCD'[ans]}. {opts[ans]}. {q.get('explanation', '')}", bv([opts[ans]])),
-         ("cta", "आपने क्या जवाब दिया? कमेंट में बताइए, और रोज़ के क्विज़ के लिए फॉलो कीजिए।", ["comment", "follow"], "Aapne kya jawab diya? Comment mein bataiye, aur roz ke quiz ke liye follow kijiye.")]
+         ("qk", "अब सोचिए। तीन। दो। एक।", [], "Think", bv(["तीन।", "दो।", "एक।"])),
+         ("qa", (f"सही जवाब है {L}। {opts[ans]}।" if ex else f"सही जवाब है {L}। {opts[ans]}। {q.get('explanation', '')}"), [], "", bv([opts[ans]]))]
+    if ex:
+        for title, voice, viz in ex:
+            S.append(("les", voice, [], "", {"title": title, "viz": viz}))
+    S.append(("cta", "आपने क्या जवाब दिया? कमेंट में बताइए, और रोज़ के क्विज़ के लिए फॉलो कीजिए।", ["comment", "follow"], "Comment your answer and follow for the daily quiz."))
     return S, dict(question=q["question"], options=opts, ans=ans)
 
 def render_quiz(d, q, out=None, engine="auto"):
     out = out or os.path.join(HERE, "out_xquiz"); S, Q = quiz_scenes(q); D = _base(d)
-    D.update(label="TRADING QUIZ", q=Q, cta=dict(a="COMMENT", b="YOUR ANSWER: A, B, C or D?", note="New quiz every day at 12 PM"))
+    D.update(label="TRADING QUIZ", q=Q, nocap=True, cta=dict(a="COMMENT", b="YOUR ANSWER: A, B, C or D?", note="New quiz every day at 12 PM"))
     return _render("quiz", S, D, out, engine, "quiz_explained")
 
 # ------------------------------------------------------------------ 8 PM company / lesson
