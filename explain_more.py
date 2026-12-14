@@ -152,11 +152,12 @@ def render_closing(d, out=None, engine="auto"):
 def quiz_scenes(q):
     opts = [re.sub(r"^\s*[A-Da-d][\.\)]\s*", "", o) for o in q["options"]]; ans = "ABCD".index(q["answer"].strip().upper()[0])
     cap_o = " ".join(f"{'ABCD'[i]}. {o}." for i, o in enumerate(opts))
+    bv = lambda keys: {"viz": {"type": "beat", "items": [["", "", "", k] for k in keys]}}
     S = [("qt", "ट्रेडिंग क्विज़ का समय! देखते हैं आपको कितना आता है।", [], "Trading quiz time! Dekhte hain aapko kitna aata hai."),
          ("qq", q["question"], [], q["question"]),
-         ("qo", cap_o, [], cap_o),
-         ("qk", "अब पाँच सेकंड सोचिए। एक। दो। तीन। चार। पाँच।", [], "Ab 5 second sochiye."),
-         ("qa", f"सही जवाब है {'ए बी सी डी'.split()[ans]}। {opts[ans]}। {q.get('explanation', '')}", [], f"Sahi jawab hai {'ABCD'[ans]}. {opts[ans]}. {q.get('explanation', '')}"),
+         ("qo", cap_o, [], cap_o, bv([f"{'ABCD'[i]}. {o}" for i, o in enumerate(opts)])),
+         ("qk", "अब सोचिए। पाँच। चार। तीन। दो। एक।", [], "Ab sochiye. 5, 4, 3, 2, 1.", bv(["पाँच।", "चार।", "तीन।", "दो।", "एक।"])),
+         ("qa", f"सही जवाब है {'ए बी सी डी'.split()[ans]}। {opts[ans]}। {q.get('explanation', '')}", [], f"Sahi jawab hai {'ABCD'[ans]}. {opts[ans]}. {q.get('explanation', '')}", bv([opts[ans]])),
          ("cta", "आपने क्या जवाब दिया? कमेंट में बताइए, और रोज़ के क्विज़ के लिए फॉलो कीजिए।", ["comment", "follow"], "Aapne kya jawab diya? Comment mein bataiye, aur roz ke quiz ke liye follow kijiye.")]
     return S, dict(question=q["question"], options=opts, ans=ans)
 

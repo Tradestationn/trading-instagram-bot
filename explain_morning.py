@@ -8,6 +8,19 @@ def say(s):  # '25,044.65' -> '25045' for the voice
     return f"{int(n(s) + 0.5):d}"
 def ok(v): return bool(v) and str(v).strip() not in ("", "—", "-")
 
+def real_gift(d):
+    """Real Gift Nifty only. The 'Opening Mood' stand-in (US futures, e.g. 7105) must never be called Gift Nifty."""
+    g = d.get("gift_nifty") or {}
+    if not ok(g.get("price")) or g.get("mood") is not None or g.get("title") or g.get("sub"):
+        return {}
+    try:
+        gp, nc = n(g["price"]), n((d.get("nifty") or {}).get("price"))
+        if nc and abs(gp - nc) / nc > 0.05:      # not within 5% of Nifty -> wrong instrument
+            return {}
+    except Exception:
+        return {}
+    return g
+
 def nice(nm_):
     return {"PSU BANK": "PSU Bank", "IT": "IT", "FMCG": "FMCG"}.get(nm_.upper(), nm_.title())
 def spoken(nm_):
@@ -63,7 +76,7 @@ def get_candles(d):
 
 def scenes(d):
     S, nf = [], d["nifty"]; up = n(nf["pct"]) >= 0; pc = abs(n(nf["pct"]))
-    gh = d.get("gift_nifty") or {}
+    gh = real_gift(d)
     if ok(gh.get("price")):
         S.append(("hook", f"Gift Nifty is at {say(gh['price'])}. So, what should you plan for today?", ["gift", "nifty", "plan"]))
     else:
@@ -96,7 +109,7 @@ HI_SECT = {"PSU BANK": "पीएसयू बैंक", "PHARMA": "फार�
 def hs(name): return HI_SECT.get(name.upper().replace("NIFTY ", "").strip(), name.title())
 def scenes_hi(d):
     S, nf = [], d["nifty"]; up = n(nf["pct"]) >= 0; pc = abs(n(nf["pct"]))
-    gh = d.get("gift_nifty") or {}
+    gh = real_gift(d)
     if ok(gh.get("price")):
         S.append(("hook", f"गिफ्ट निफ्टी {say(gh['price'])} पर है। तो आज के लिए आपका प्लान क्या है?", ["gift", "nifty", "plan"],
                   f"Gift Nifty {say(gh['price'])} par hai. Toh aaj ke liye aapka plan kya hai?"))
@@ -204,12 +217,15 @@ def split_pcm(pcm, texts, rate=24000):
             if (j - i) * 0.02 >= 0.22: gaps.append(((i + j) / 2 * 0.02, (j - i) * 0.02))
             i = j
         else: i += 1
-    total = N / rate; w = [max(len(t), 1) for t in texts]; cum, c = [], 0
+    total = N / rate
+    def _wt(t):   # speaking-time estimate: letters + a pause for every sentence end / comma (short one-word sentences like "पाँच।" take long)
+        return max(len(re.sub(r"[\s।\.,?!;:]", "", t)) + 10 * len(re.findall(r"[।\.?!]", t)) + 3 * len(re.findall(r"[,;:]", t)) + 8, 1)
+    w = [_wt(t) for t in texts]; cum, c = [], 0
     for x in w[:-1]: c += x; cum.append(c / sum(w) * total)
     cuts, last = [], 0.0
     for e in cum:
-        cand = [g for g in gaps if abs(g[0] - e) <= total * 0.10 and g[0] > last + 1.0]
-        cut = max(cand, key=lambda g: g[1] - abs(g[0] - e) * 0.15)[0] if cand else max(e, last + 1.0)
+        cand = [g for g in gaps if abs(g[0] - e) <= min(total * 0.10, 5.0) and g[0] > last + 1.0]
+        cut = max(cand, key=lambda g: g[1] - abs(g[0] - e) * 0.3)[0] if cand else max(e, last + 1.0)
         cuts.append(cut); last = cut
     bounds = [0.0] + cuts + [total]
     return [pcm[int(bounds[k] * rate) * 2: int(bounds[k + 1] * rate) * 2] for k in range(len(texts))]
@@ -294,7 +310,7 @@ def render_morning(d, out=None, engine="auto", lang=None):
         files.append(pth); starts.append(t)
         sd = max(dur + 0.9, 3.6); sc.append(dict(id=sid, s=round(t, 3), e=round(t + sd, 3), text=text, hi=hi, cap=cap)); t += sd
     print("voice:", nm_, "| scenes:", [round(s["e"] - s["s"], 1) for s in sc], "| total", round(t, 1))
-    gv = d.get("gift_nifty") or {}
+    gv = real_gift(d)
     D = dict(sc=sc, dur=t, date=(d["date"].get("short_date") or d["date"].get("day_str") if isinstance(d.get("date"), dict) else str(d.get("date", ""))), nifty=d["nifty"], banknifty=d["banknifty"], sensex=d["sensex"], series=d.get("index_series") or {},
              fii=(d.get("fii_dii") or {}).get("fii", "0"), dii=(d.get("fii_dii") or {}).get("dii", "0"), global_=None, gift=gv,
              top=d.get("top_performers") or [], weak=d.get("weak_sectors") or [], lv=d.get("nifty_levels") or {})
