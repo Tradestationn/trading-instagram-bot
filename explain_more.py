@@ -206,6 +206,20 @@ def render_series(d, sc, out=None, engine="auto"):
     r = _render("reel", S, D, out, engine, "series_explained"); r["caption"] = sc["caption"]
     return r
 
+def render_quote(d, sc, out=None, engine="auto"):
+    """9 PM trading-quote reel: starts directly with the quote (no hook screen), no subtitles. sc comes from quotes_daily.today_script()."""
+    out = out or os.path.join(HERE, "out_xquote"); rows = sc["scenes"]; S = []
+    for i, (v, c, viz) in enumerate(rows):
+        sid = "cta" if i == len(rows) - 1 else "les"
+        S.append((sid, v, [], c, {"title": sc["topic"], "viz": viz} if sid == "les" else {}))
+    D = _base(d)
+    D.update(label=sc["label"], nocap=True, edu=dict(title=sc["topic"], subtitle=sc["subtitle"], title_words=sc["title_words"], art=sc.get("art")), cta=sc["cta"])
+    r = _render("quote", S, D, out, engine, "quote_reel"); r["caption"] = sc["caption"]
+    try:   # cover image = the quote card
+        th = f"{out}/cover.jpg"; subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", "3.5", "-i", r["path"], "-frames:v", "1", th], check=True); r["thumb"] = th
+    except Exception as e: print("cover skipped:", e)
+    return r
+
 if __name__ == "__main__":
     a = sys.argv; eng = a[a.index("--engine") + 1] if "--engine" in a else "auto"; what = a[1]
     import data_fetcher as DF

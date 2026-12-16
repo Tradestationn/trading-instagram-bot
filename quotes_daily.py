@@ -14,22 +14,20 @@ GRAHAM = dict(topic="VOTING OR WEIGHING?", title_words=TW(("VOTING OR", 0), ("WE
   cta=dict(a="FOLLOW FOR", b="TOMORROW'S QUOTE", note="Trading quote of the day · 9 PM"),
   caption="Today's trading quote 💬\n\n\"In the short run, the market is a voting machine, but in the long run it is a weighing machine.\"\n— Benjamin Graham\n\nShort term: price follows mood and news.\nLong term: price follows the real value of the business.\n\n📌 Save this.\n💬 Which quote should we explain next?" + DISC + TAGS,
   scenes=[
-   ("बाज़ार रोज़ ऊपर नीचे क्यों होता है? एक लाइन में जवाब सुनिए।", "Bazaar roz upar neeche kyun hota hai? Ek line mein jawab suniye.", None),
    ("बेंजामिन ग्राहम ने कहा: In the short run, the market is a voting machine, but in the long run it is a weighing machine.", "Benjamin Graham ne kaha: short run mein market voting machine hai, long run mein weighing machine.",
       Q("In the short run, the market is a voting machine, but in the long run it is a weighing machine.", "Benjamin Graham", "Investor and author")),
    ("Short run में price मूड पर चलता है, यानी news, डर और लालच के वोट पर। Long run में वो कंपनी की असली value के पास आता है।", "Short run mein price mood par chalta hai, yaani news, dar aur laalach ke vote par. Long run mein woh company ki asli value ke paas aata hai.",
-      CARDS(("🗳️", "Short run: voting machine", "News, fear, greed", "Short run"), ("⚖️", "Long run: weighing machine", "Real business value", "Long run"))),
+      CARDS(("🗳️", "Voting machine", "Short run: news, fear, greed", "Short run"), ("⚖️", "Weighing machine", "Long run: real value", "Long run"))),
    ("नीली लाइन price है, हरी लाइन value। शुरू में price खूब हिलता है, फिर value के पास आता जाता है।", "Neeli line price hai, hari line value. Shuru mein price khoob hilta hai, phir value ke paas aata jaata hai.",
       {"type": "wobble", "title": "PRICE vs VALUE (illustration)", "a": "Short run: price swings with mood", "b": "Long run: price follows value"}),
    ("सीख: हर गिरावट का मतलब ये नहीं कि कंपनी बदल गई। पहले सोचिए: ये vote है, या weight? ये सिर्फ़ शिक्षा है, सलाह नहीं।", "Seekh: har girawat ka matlab ye nahin ki company badal gayi. Pehle sochiye: ye vote hai, ya weight?",
-      CARDS(("📉", "A fall is not always a verdict", "Mood moves first", "गिरावट"), ("🔎", "Ask: vote or weight?", "Mood or value", "vote"))),
+      CARDS(("📉", "A fall is not a verdict", "Mood moves first", "गिरावट"), ("🔎", "Ask: vote or weight?", "Mood or value", "vote"))),
    ("ऐसे ही रोज़ रात नौ बजे एक नया ट्रेडिंग कोट। फॉलो कीजिए।", "Aise hi roz raat 9 baje ek naya trading quote. Follow kijiye.", None)])
 
 COVEL = dict(topic="OBEY YOUR SYSTEM", title_words=TW(("OBEY YOUR", 0), ("SYSTEM", 1)), art="gear", subtitle="Michael Covel", level="Intermediate",
   cta=dict(a="FOLLOW FOR", b="TOMORROW'S QUOTE", note="Trading quote of the day · 9 PM"),
   caption="Today's trading quote 💬\n\n\"Never, ever argue with your trading system.\"\n— Michael Covel\n\nRules written when you are calm beat decisions made when you are scared or excited.\n\n📌 Save this.\n💬 Do you follow written rules?" + DISC + TAGS,
   scenes=[
-   ("ज़्यादातर ट्रेडर अपने ही नियम क्यों तोड़ देते हैं? आज का कोट इसी पर है।", "Zyadatar trader apne hi niyam kyun tod dete hain? Aaj ka quote isi par hai.", None),
    ("माइकल कोवेल कहते हैं: Never, ever argue with your trading system.", "Michael Covel kehte hain: Never, ever argue with your trading system.",
       Q("Never, ever argue with your trading system.", "Michael Covel", "Author, Trend Following")),
    ("Trading system यानी आपके लिखे नियम: कब entry, कहाँ stop-loss, कितनी quantity।", "Trading system yaani aapke likhe niyam: kab entry, kahan stop-loss, kitni quantity.",

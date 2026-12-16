@@ -134,8 +134,8 @@ def _preview(slot, w, d, eng):
     elif w == "quiz":
         from explain_more import render_quiz; from content_engine import TRADING_QUIZZES; r = render_quiz(d, TRADING_QUIZZES[0], engine=eng)
     elif w == "quote":
-        from explain_more import render_series; from quotes_daily import today_script
-        r = render_series(d, today_script(get_ist_now().date()), engine=eng)
+        from explain_more import render_quote; from quotes_daily import today_script
+        r = render_quote(d, today_script(get_ist_now().date()), engine=eng)
     elif w.startswith("series_"):
         from explain_more import render_series; from series_nifty50 import SERIES
         sc = dict(SERIES["RELIANCE"][int(w[7:]) - 1]); sc.update(label="NIFTY 50 · WEEK 1", subtitle=f"Reliance · Day {w[7:]} of 7"); r = render_series(d, sc, engine=eng)
@@ -148,13 +148,13 @@ def _preview(slot, w, d, eng):
 def _run_quote(now, dry_run, demo):
     """9 PM trading quote reel (hook -> quote + author -> explanation -> takeaway). Uses the Gemini voice like the other reels."""
     from data_fetcher import _demo_data
-    from explain_more import render_series
+    from explain_more import render_quote
     from quotes_daily import today_script
     sc = today_script(now.date())
     print(f"Trading quote today: {sc['subtitle']} - {sc['topic']}")
     eng = os.environ.get("FORCE_VOICE", "").strip() or ("silent" if demo else "auto")
     try:
-        result = render_series(_demo_data(), sc, engine=eng)
+        result = render_quote(_demo_data(), sc, engine=eng)
     except Exception as e:
         print(f"\nSKIPPED - quote reel failed ({type(e).__name__}: {e}). Nothing was posted.")
         sys.exit(3)
