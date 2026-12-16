@@ -7,7 +7,7 @@ from explain_morning import n, say, ok, nice, hs, FPS, HERE
 
 def _engine(slot, engine):
     if engine in ("silent", "edge", "kokoro"): return engine
-    allowed = [x.strip() for x in os.environ.get("GEMINI_SLOTS", "morning,quiz,closing,reel").split(",")]
+    allowed = [x.strip() for x in os.environ.get("GEMINI_SLOTS", "morning,quiz,closing,reel,quote").split(",")]
     return "auto" if slot in allowed else "edge"
 
 def _date(d):
