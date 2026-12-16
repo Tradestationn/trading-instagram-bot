@@ -114,6 +114,11 @@ _set(_R, 5, 3, _illo(("pump", "Refining", "Indian Oil, other refiners")))
 _set(_R, 6, 2, _illo(("refinery", "A. Oil to Chemicals", "", "तेल और केमिकल"), ("store", "B. Retail", "", "रिटेल"), ("tower", "C. Jio", "", "जियो,"), ("rig", "D. Oil & Gas", "", "तेल और गैस")))
 
 SERIES = {"RELIANCE": RELIANCE}
+try:
+    import series_banks
+    SERIES.update(series_banks.SERIES)
+except Exception as _e:
+    print("series_banks not loaded:", _e)
 
 def series_info(day):
     """(week_index, day_index, company) for a date, or None before the start."""
@@ -128,5 +133,6 @@ def today_script(day):
     if not info or not info[2] or info[2] not in SERIES: return None
     w, i, name = info
     sc = dict(SERIES[name][i]); sc["label"] = f"NIFTY 50 · WEEK {w + 1}"; sc["company"] = name
-    sc["subtitle"] = f"{name.title()} · Day {i + 1} of 7"
+    _nm = {"HDFC BANK": "HDFC Bank", "ICICI BANK": "ICICI Bank"}.get(name, name.title())
+    sc["subtitle"] = f"{_nm} · Day {i + 1} of 7"
     return sc

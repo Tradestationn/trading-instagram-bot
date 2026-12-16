@@ -285,7 +285,7 @@ def hindi_int(v):
         if q: out.append((hindi_int(q) + " " + name))
     if v: out.append(_H[v])
     return " ".join(out)
-def hindi_numbers(text):
+def _hindi_numbers_raw(text):
     """'25160.25 पर' -> 'पच्चीस हज़ार एक सौ साठ दशमलव दो पाँच पर'. Only for Devanagari voice text."""
     if not re.search(r"[\u0900-\u097F]", text): return text
     def f(m):
@@ -296,6 +296,42 @@ def hindi_numbers(text):
             r_ = int(raw[2:]); return hindi_int(int(raw[:2])) + " सौ" + ("" if r_ == 0 else " " + _H[r_])
         return hindi_int(raw)
     return re.sub(r"\d[\d,]*(?:\.\d+)?", f, text)
+
+
+# --- Hinglish voice: shuddh Hindi and Devanagari-spelled English finance words are spoken as the English word people actually use (Latin script, so the TTS says it with an English accent).
+_HG = [
+ # --- phrases first
+ ("ऑपरेटिंग मुनाफ़ा", "operating profit"), ("ऑपरेटिंग मुनाफा", "operating profit"), ("नेट इंटरेस्ट इनकम", "Net Interest Income"), ("जमा रकम", "deposits"), ("वित्त वर्ष", "financial year"),
+ ("सरकारी क्षेत्र", "public sector"), ("निजी क्षेत्र", "private sector"), ("बुल ट्रैप", "bull trap"), ("शूटिंग स्टार", "shooting star"), ("ईवनिंग स्टार", "evening star"),
+ ("बेयरिश एंगल्फिंग", "bearish engulfing"), ("बुलिश एंगल्फिंग", "bullish engulfing"), ("पोज़िशन साइज़", "position size"), ("स्टॉप-लॉस", "stop-loss"), ("स्टॉप लॉस", "stop-loss"),
+ ("टाइम वैल्यू", "time value"), ("इंडिया वीआईएक्स", "India VIX"), ("गैप अप", "gap up"), ("जीत दर", "win rate"), ("ब्रेक-ईवन", "break-even"), ("रिस्क-रिवॉर्ड", "risk-reward"),
+ ("ऊपर की बत्ती", "upper wick"), ("निचली बत्ती", "lower wick"), ("उतार-चढ़ाव", "volatility"),
+ # --- pure Hindi -> English
+ ("राजस्व", "revenue"), ("मुनाफ़े", "profit"), ("मुनाफ़ा", "profit"), ("मुनाफा", "profit"), ("नुकसान", "loss"), ("नतीजों", "results"), ("नतीजे", "results"), ("नतीजा", "result"),
+ ("आँकड़ों", "numbers"), ("आँकड़े", "numbers"), ("आंकड़े", "numbers"), ("कारोबारियों", "business owners"), ("कारोबारी", "business"), ("कारोबार", "business"),
+ ("तिमाही", "quarter"), ("प्रतिशत", "percent"), ("विलय", "merger"), ("शाखाओं", "branches"), ("शाखाएँ", "branches"), ("शाखा", "branch"), ("कर्मचारी", "employees"),
+ ("ग्राहकों", "customers"), ("ग्राहक", "customer"), ("प्रतिस्पर्धी", "competitors"), ("सेवाएँ", "services"), ("सेवा", "service"), ("संस्था", "institution"), ("पहल", "initiative"),
+ ("मंज़ूरी", "approval"), ("बीमा", "insurance"), ("पूँजी", "capital"), ("जोखिम", "risk"), ("बिकवाली", "selling"), ("सलाह", "advice"), ("मुख्य", "main"), ("कमज़ोरी", "weakness"),
+ ("कमज़ोर", "weak"), ("मज़बूती", "strength"), ("मज़बूत", "strong"), ("निवेशकों", "investors"), ("निवेशक", "investor"), ("उत्पाद", "products"), ("खरीदारों", "buyers"), ("खरीदार", "buyer"),
+ ("विक्रेताओं", "sellers"), ("विक्रेता", "seller"), ("बत्ती", "wick"), ("गिरावट", "fall"), ("संकेत", "signal"), ("पुष्टि", "confirmation"), ("घटाव", "decay"), ("बराबरी", "break-even"),
+ ("भाव", "price"), ("रकम", "amount"), ("संवेदनशीलता", "sensitivity"), ("बदलाव", "change"), ("उलटफेर", "reversal"), ("दिशा", "direction"), ("आकार", "size"), ("शांति", "calm"),
+ ("जानकारी", "information"), ("शोर", "noise"), ("गारंटी", "guarantee"), ("दिलचस्पी", "interest"), ("चेतावनी", "warning"), ("शुरुआत", "start"), ("सफ़र", "journey"),
+ # --- Devanagari-spelled English -> English
+ ("हैमर", "hammer"), ("रेज़िस्टेंस", "resistance"), ("सपोर्ट", "support"), ("कैंडल", "candle"), ("वॉल्यूम", "volume"), ("ब्रेकआउट", "breakout"), ("रिवर्सल", "reversal"),
+ ("बेयरिश", "bearish"), ("बुलिश", "bullish"), ("ट्रेंड", "trend"), ("पैटर्न", "pattern"), ("रिस्क", "risk"), ("रिवॉर्ड", "reward"), ("एंट्री", "entry"), ("ओवरबॉट", "overbought"),
+ ("आरएसआई", "RSI"), ("वीआईएक्स", "VIX"), ("ऑप्शन", "option"), ("प्रीमियम", "premium"), ("एक्सपायरी", "expiry"), ("थीटा", "theta"), ("डेल्टा", "delta"), ("वेगा", "vega"),
+ ("ग्रीक्स", "Greeks"), ("डिफेंड", "defend"), ("ट्रेडिंग", "trading"), ("ट्रेडों", "trades"), ("ट्रेड", "trade"), ("क्वांटिटी", "quantity"), ("स्पॉट", "spot"), ("वोलैटिलिटी", "volatility"),
+ ("डोजी", "doji"), ("पैटर्न", "pattern"), ("स्ट्रक्चर", "structure"), ("मार्जिन", "margin"), ("लेवल", "level"), ("हाई", "high"), ("लो", "low"), ("डिपॉज़िट", "deposit"), ("क्रेडिट कार्ड", "credit card"),
+ ("डेबिट कार्ड", "debit card"), ("लोन", "loan"), ("नेटबैंकिंग", "netbanking"), ("मोबाइल बैंकिंग", "mobile banking"), ("ऐप", "app"), ("बैंक", "bank"), ("शेयर", "share"),
+]
+_HG = sorted(set(_HG), key=lambda kv: -len(kv[0]))
+_HG_RE = [(re.compile(r"(?<![\u0900-\u0963\u0966-\u097F])" + re.escape(a) + r"(?![\u0900-\u0963\u0966-\u097F])"), b) for a, b in _HG]
+def hinglish(text):
+    if os.environ.get("HINGLISH_VOICE", "1") == "0" or not text: return text
+    for rx, b in _HG_RE: text = rx.sub(b, text)
+    return text
+def hindi_numbers(text): return hinglish(_hindi_numbers_raw(text))
+
 
 def synth_all(S, out, engine):
     """Returns [(path, duration)], voice name. Gemini first (when a key exists), else / on any failure the free Edge voice for ALL scenes (never mix two voices)."""

@@ -19,6 +19,7 @@ def _beats(path, text, n, keys=None):
     Item i starts at the spoken phrase that contains its keyword (keys[i]); without a keyword it follows the clause order.
     Clause starts are estimated from text length and snapped to the nearest real pause in the audio."""
     import array
+    keys = [M.hinglish(k) if isinstance(k, str) else k for k in keys] if keys else keys
     spans, pos = [], 0
     for mt in re.finditer(r"[^।,?!;:\.]+[।,?!;:\.]?", text):
         if mt.group(0).strip(): spans.append((mt.start(), mt.end()))

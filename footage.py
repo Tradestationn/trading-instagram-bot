@@ -11,6 +11,8 @@ QUERY = {
     "gear": "gears machinery", "solar": "solar panels", "link": "business handshake", "tv": "television electronics",
     "dress": "clothing fashion store", "bag": "shopping bags", "basket": "grocery vegetables market", "bottle": "cold drink bottle",
     "vs": "business competition", "trophy": "trophy winner",
+    "bank": "bank building", "home": "house keys home loan", "piggy": "piggy bank savings", "card": "credit card payment", "phone": "mobile banking app smartphone",
+    "atm": "atm cash withdrawal", "shield": "insurance protection",
 }
 SECONDS, FPS = 3, 10
 
