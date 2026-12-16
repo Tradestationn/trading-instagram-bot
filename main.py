@@ -103,7 +103,7 @@ def _thumb_path(result):
     return jpg
 
 
-SLOT_TIMES = {"morning": (8, 0), "quiz": (12, 0), "closing": (16, 0), "reel": (20, 0)}   # IST: the exact minute each post should go live
+SLOT_TIMES = {"morning": (8, 0), "quiz": (12, 0), "closing": (16, 0), "reel": (20, 0), "quote": (21, 0)}   # IST: the exact minute each post should go live
 
 
 def wait_for_slot_time(slot):
@@ -133,6 +133,9 @@ def _preview(slot, w, d, eng):
         from explain_more import render_closing; r = render_closing(d, engine=eng)
     elif w == "quiz":
         from explain_more import render_quiz; from content_engine import TRADING_QUIZZES; r = render_quiz(d, TRADING_QUIZZES[0], engine=eng)
+    elif w == "quote":
+        from explain_more import render_series; from quotes_daily import today_script
+        r = render_series(d, today_script(get_ist_now().date()), engine=eng)
     elif w.startswith("series_"):
         from explain_more import render_series; from series_nifty50 import SERIES
         sc = dict(SERIES["RELIANCE"][int(w[7:]) - 1]); sc.update(label="NIFTY 50 · WEEK 1", subtitle=f"Reliance · Day {w[7:]} of 7"); r = render_series(d, sc, engine=eng)
@@ -140,6 +143,40 @@ def _preview(slot, w, d, eng):
         from explain_more import render_lesson; r = render_lesson(d, "RELIANCE EXPLAINED" if w == "reel" else "BREAKOUT OR TRAP?", engine=eng)
     shutil.copy(r["path"], os.path.join("generated", f"{slot}.mp4"))
     return r
+
+
+def _run_quote(now, dry_run, demo):
+    """9 PM trading quote reel (hook -> quote + author -> explanation -> takeaway). Uses the Gemini voice like the other reels."""
+    from data_fetcher import _demo_data
+    from explain_more import render_series
+    from quotes_daily import today_script
+    sc = today_script(now.date())
+    print(f"Trading quote today: {sc['subtitle']} - {sc['topic']}")
+    eng = os.environ.get("FORCE_VOICE", "").strip() or ("silent" if demo else "auto")
+    try:
+        result = render_series(_demo_data(), sc, engine=eng)
+    except Exception as e:
+        print(f"\nSKIPPED - quote reel failed ({type(e).__name__}: {e}). Nothing was posted.")
+        sys.exit(3)
+    caption = result.get("caption") or sc["caption"]
+    with open(os.path.join("generated", "quote_caption.txt"), "w", encoding="utf-8") as f:
+        f.write(caption)
+    print(f"Rendered {result['type']}: {result['path']}")
+    has_creds = os.environ.get("IG_SESSIONID") or (os.environ.get("IG_USERNAME") and os.environ.get("IG_PASSWORD"))
+    if demo or dry_run or not has_creds:
+        print(f"\nDRY RUN - not posting.\n--- Caption ---\n{caption}")
+        return
+    wait_for_slot_time("quote")
+    try:
+        post(result, caption)
+    except Exception as e:
+        print(f"\nERROR during Instagram upload: {e}")
+        low = str(e).lower() + " " + repr(e).lower()
+        if any(k in low for k in ("429", "too many requests", "wait a few minutes", "feedback_required", "limit how often", "try again later")):
+            with open("igblock.txt", "w") as bf:
+                bf.write("Instagram rate limit\n")
+            print("Instagram is limiting the account. Stopping for today - the bot will NOT retry until tomorrow.")
+        sys.exit(1)
 
 
 def run(slot, dry_run=False, demo=False):
@@ -209,6 +246,9 @@ def run(slot, dry_run=False, demo=False):
         return
     now = get_ist_now()
     print(f"[{now.strftime('%Y-%m-%d %H:%M:%S IST')}] slot={slot} demo={demo} dry_run={dry_run}")
+
+    if slot == "quote":      # 9 PM trading-quote reel: no market data needed
+        return _run_quote(now, dry_run, demo)
 
     is_open, reason = is_market_open_today(now)
     print(f"Market: {'OPEN' if is_open else 'CLOSED'} ({reason})")
@@ -340,7 +380,7 @@ def run(slot, dry_run=False, demo=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--slot", choices=["morning", "quiz", "closing", "reel", "voicetest", "voicetest_parler", "voicetest_indicf5", "voicetest_sarvam", "voicetest_kokoro", "voicetest_gemini", "preview_morning", "preview_quiz", "preview_closing", "preview_reel", "preview_weekend_reel"] + [f"preview_series_{i}" for i in range(1, 8)], default="morning")
+    parser.add_argument("--slot", choices=["morning", "quiz", "closing", "reel", "quote", "preview_quote", "voicetest", "voicetest_parler", "voicetest_indicf5", "voicetest_sarvam", "voicetest_kokoro", "voicetest_gemini", "preview_morning", "preview_quiz", "preview_closing", "preview_reel", "preview_weekend_reel"] + [f"preview_series_{i}" for i in range(1, 8)], default="morning")
     parser.add_argument("--dry-run", action="store_true", help="render only, never post")
     parser.add_argument("--demo", action="store_true", help="use sample numbers (never posts)")
     args = parser.parse_args()
