@@ -28,6 +28,11 @@ on:
     - cron: '30 14 * * *'
     - cron: '50 14 * * *'
     - cron: '20 15 * * *'
+    # 21:00 IST Trading Quote reel
+    - cron: '5 15 * * *'
+    - cron: '30 15 * * *'
+    - cron: '50 15 * * *'
+    - cron: '20 16 * * *'
 
   workflow_dispatch:
     inputs:
@@ -91,6 +96,7 @@ jobs:
               "5 6 * * *"|"30 6 * * *"|"50 6 * * *"|"20 7 * * *")    echo "SLOT=quiz"    >> $GITHUB_ENV ;;
               "5 10 * * *"|"30 10 * * *"|"50 10 * * *"|"20 11 * * *") echo "SLOT=closing" >> $GITHUB_ENV ;;
               "5 14 * * *"|"30 14 * * *"|"50 14 * * *"|"20 15 * * *") echo "SLOT=reel"    >> $GITHUB_ENV ;;
+              "5 15 * * *"|"30 15 * * *"|"50 15 * * *"|"20 16 * * *") echo "SLOT=quote"   >> $GITHUB_ENV ;;
               *) echo "Unknown schedule"; exit 1 ;;
             esac
           fi
