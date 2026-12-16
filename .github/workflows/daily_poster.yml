@@ -41,6 +41,8 @@ on:
           - quiz
           - closing
           - reel
+          - quote
+          - preview_quote
           - reel_kokoro
           - voicetest_kokoro
           - voicetest_gemini
