@@ -2,7 +2,7 @@
 """9 PM TRADING QUOTE reel: hook -> quote + author -> explanation -> takeaway. One quote a day, in order (START + n days, repeating the list).
 Only short one-line quotes whose author is well documented; explanations are written in our own words. No tips, no calls, no return claims."""
 import datetime as dt
-START = dt.date(2026, 12, 16)
+START = dt.date(2026, 12, 19)   # Dec 21 = first of the new quotes (index 2); the list then repeats every 22 days
 DISC = "\n\nEducational only · Not investment advice."
 TAGS = "\n\n#tradingquotes #stockmarketindia #tradingpsychology #learnstockmarket #sharemarket #tradestationn"
 TW = lambda *a: [(w, i) for w, i in a]
@@ -39,6 +39,11 @@ COVEL = dict(topic="OBEY YOUR SYSTEM", title_words=TW(("OBEY YOUR", 0), ("SYSTEM
    ("ऐसे ही रोज़ रात नौ बजे एक नया ट्रेडिंग कोट। फॉलो कीजिए।", "Aise hi roz raat 9 baje ek naya trading quote. Follow kijiye.", None)])
 
 QUOTES = [GRAHAM, COVEL]
+try:
+    import quotes_more
+    QUOTES += quotes_more.MORE
+except Exception as _e:
+    print('quotes_more not loaded:', _e)
 def today_script(day):
     n = (day - START).days
     sc = dict(QUOTES[n % len(QUOTES)] if n >= 0 else QUOTES[0])
