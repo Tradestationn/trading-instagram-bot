@@ -129,6 +129,8 @@ def _preview(slot, w, d, eng):
     import shutil
     if w == "morning":
         from explain_morning import render_morning; r = render_morning(d, engine=eng)
+    elif w == "closing" and os.environ.get("SKIT_CLOSING", "1") != "0":
+        from skit_reel import render_skit; r = render_skit(get_ist_now().date(), engine=eng)
     elif w == "closing":
         from explain_more import render_closing; r = render_closing(d, engine=eng)
     elif w == "quiz":
@@ -177,6 +179,38 @@ def _run_quote(now, dry_run, demo):
                 bf.write("Instagram rate limit\n")
             print("Instagram is limiting the account. Stopping for today - the bot will NOT retry until tomorrow.")
         sys.exit(1)
+
+
+def _run_skit(now, dry_run, demo):
+    """4 PM story-skit reel ('If Trading Mistakes Were Real Life'): no market data needed, Gemini voice narrates."""
+    from skit_reel import render_skit, today_skit
+    sk = today_skit(now.date()); print(f"4 PM skit today: {sk['name']}")
+    eng = os.environ.get("FORCE_VOICE", "").strip() or ("silent" if demo else "auto")
+    try:
+        result = render_skit(now.date(), engine=eng)
+    except Exception as e:
+        print(f"\nSKIPPED - skit reel failed ({type(e).__name__}: {e}).")
+        return False
+    caption = result.get("caption") or sk["caption"]
+    with open(os.path.join("generated", "closing_caption.txt"), "w", encoding="utf-8") as f:
+        f.write(caption)
+    print(f"Rendered {result['type']}: {result['path']}")
+    has_creds = os.environ.get("IG_SESSIONID") or (os.environ.get("IG_USERNAME") and os.environ.get("IG_PASSWORD"))
+    if demo or dry_run or not has_creds:
+        print(f"\nDRY RUN - not posting.\n--- Caption ---\n{caption}")
+        return True
+    wait_for_slot_time("closing")
+    try:
+        post(result, caption)
+    except Exception as e:
+        print(f"\nERROR during Instagram upload: {e}")
+        low = str(e).lower() + " " + repr(e).lower()
+        if any(k in low for k in ("429", "too many requests", "wait a few minutes", "feedback_required", "limit how often", "try again later")):
+            with open("igblock.txt", "w") as bf:
+                bf.write("Instagram rate limit\n")
+            print("Instagram is limiting the account. Stopping for today - the bot will NOT retry until tomorrow.")
+        sys.exit(1)
+    return True
 
 
 def run(slot, dry_run=False, demo=False):
@@ -253,6 +287,11 @@ def run(slot, dry_run=False, demo=False):
     is_open, reason = is_market_open_today(now)
     print(f"Market: {'OPEN' if is_open else 'CLOSED'} ({reason})")
 
+    if slot == "closing" and os.environ.get("SKIT_CLOSING", "1") != "0" and (is_open or demo):    # new 4 PM story skit; if it fails the old market-wrap reel below is used
+        if _run_skit(now, dry_run, demo):
+            return
+        print("Falling back to the market-wrap closing reel.")
+
     if slot == "closing" and not is_open and not demo:
         print(f"\nSKIPPED - the market is closed today ({reason}), so there is no post-market report. Nothing was posted.")
         return
@@ -275,6 +314,13 @@ def run(slot, dry_run=False, demo=False):
     except DataUnavailable as e:
         print(f"\nABORTED - market data unavailable: {e}\nNothing was posted.")
         sys.exit(2)
+
+    if needs_data and not demo:       # NSE's own numbers first (falls back to the normal source if NSE is blocked)
+        try:
+            from nse_levels import apply_nse
+            data = apply_nse(data)
+        except Exception as e:
+            print(f"NSE step skipped ({type(e).__name__}: {e})")
 
     content = get_slot_content(slot, data)
     print(f"Content: [{content.get('tag')}] {content.get('title')}")
@@ -327,6 +373,16 @@ def run(slot, dry_run=False, demo=False):
                 sys.exit(3)
             print(f"Narrated reel failed ({type(e).__name__}: {e}) - using the simple reel instead")
             result = None
+    if closed_reel and os.environ.get("XPLAIN_WEEKEND", "1") == "1":      # Saturday / Sunday / holiday: animated Hinglish Week in Review / Week Ahead
+        try:
+            import explain_more as EM
+            wd = now.weekday(); kind = "sat" if wd == 5 else ("sun" if wd == 6 else "hol")
+            result = EM.render_weekend(data, kind, engine=os.environ.get("FORCE_VOICE", "").strip() or ("silent" if demo else "auto"))
+            if result.get("caption"): content["caption"] = result["caption"]
+            result["own_hook"] = True
+        except Exception as e:
+            print(f"Animated weekend reel failed ({type(e).__name__}: {e}) - using the standard weekend card")
+            result = None
     if slot == "morning" and not closed_reel and os.environ.get("XPLAIN_MORNING", "1") == "1":
         try:
             from explain_morning import render_morning
@@ -345,6 +401,7 @@ def run(slot, dry_run=False, demo=False):
     if result is None:
         result = render_slot(slot, data, content)
     try:
+        if result.get("own_hook"): raise RuntimeError("animated reel has its own title scene")
         from hook_engine import add_hook
         result = add_hook(slot, data, content, result)     # 2-second hook card in front of the reel + cover image
     except Exception as e:

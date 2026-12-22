@@ -7,7 +7,7 @@ from explain_morning import n, say, ok, nice, hs, FPS, HERE
 
 def _engine(slot, engine):
     if engine in ("silent", "edge", "kokoro"): return engine
-    allowed = [x.strip() for x in os.environ.get("GEMINI_SLOTS", "morning,quiz,closing,reel,quote").split(",")]
+    allowed = [x.strip() for x in os.environ.get("GEMINI_SLOTS", "morning,quiz,closing,reel,quote,weekend,skit").split(",")]
     return "auto" if slot in allowed else "edge"
 
 def _date(d):
@@ -218,6 +218,80 @@ def render_quote(d, sc, out=None, engine="auto"):
     try:   # cover image = the quote card
         th = f"{out}/cover.jpg"; subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", "3.5", "-i", r["path"], "-frames:v", "1", th], check=True); r["thumb"] = th
     except Exception as e: print("cover skipped:", e)
+    return r
+
+# ------------------------------------------------------------------ weekend / holiday: Week in Review (Sat) and Week Ahead (Sun, holidays)
+_DAYS = [("सोमवार", "Mon"), ("मंगलवार", "Tue"), ("बुधवार", "Wed"), ("गुरुवार", "Thu"), ("शुक्रवार", "Fri")]
+
+def _weekly_nifty():
+    """Last finished trading week of Nifty 50 from daily bars (None if the data source does not answer)."""
+    try:
+        import yfinance as yf, datetime as _dt
+        h = yf.Ticker("^NSEI").history(period="1mo", interval="1d").dropna(subset=["Close"])
+        dates = [i.date() for i in h.index]
+        if len(h) < 6 or (_dt.date.today() - dates[-1]).days > 8: return None
+        wk = dates[-1].isocalendar()[:2]; ix = [i for i, d_ in enumerate(dates) if d_.isocalendar()[:2] == wk]
+        if not ix or ix[0] == 0: return None
+        w = h.iloc[ix[0]:]; prev = float(h["Close"].iloc[ix[0] - 1]); close = float(w["Close"].iloc[-1])
+        days, p = [], prev
+        for i, (d_, c) in zip(range(len(w)), zip([dates[j] for j in ix], w["Close"])):
+            days.append((d_.weekday(), (float(c) / p - 1) * 100)); p = float(c)
+        return dict(close=close, high=float(w["High"].max()), low=float(w["Low"].min()), pct=(close / prev - 1) * 100, days=days)
+    except Exception as e:
+        print("weekly data unavailable:", type(e).__name__, e); return None
+
+def weekend_scenes(kind, wk):
+    r50 = lambda v: int(round(v / 50.0) * 50)
+    S = []; ahead = kind != "sat"
+    if kind == "sat":
+        S.append(("lt", "हफ़्ता खत्म हुआ। ये रहा पूरे हफ़्ते का हिसाब: निफ्टी की चाल, सबसे अच्छा और सबसे कमज़ोर दिन, और अगले हफ़्ते की तैयारी।", [], "The week is over: Nifty's move, best and weakest day, next week's prep."))
+    elif kind == "hol":
+        S.append(("lt", "आज market बंद है। इस वक़्त का सही इस्तेमाल: पिछले हफ़्ते की तस्वीर, reference levels, और अपना plan।", [], "Market is closed today: last week's picture, reference levels and your plan."))
+    else:
+        S.append(("lt", "नया हफ़्ता शुरू होने वाला है। ये रहे इस हफ़्ते के तीन काम: पिछले हफ़्ते की तस्वीर, reference levels, और अपना plan।", [], "A new week is about to begin: last week's picture, reference levels and your plan."))
+    if wk:
+        pc = wk["pct"]; pr = M.pct_round(pc); up = pc >= 0
+        mv = "लगभग सपाट रहा" if pr is None else f"करीब {pr[0]} percent {'ऊपर' if up else 'नीचे'} रहा"
+        S.append(("les", f"निफ्टी हफ़्ते के आख़िर में करीब {r50(wk['close']):,} पर बंद हुआ, और पूरे हफ़्ते में {mv}। हफ़्ते की range करीब {r50(wk['low']):,} से {r50(wk['high']):,} रही।", [], "",
+                  {"title": "LAST WEEK" if ahead else "THE WEEK IN NUMBERS", "viz": {"type": "cards", "items": [
+                      ["📊", f"Nifty closed ~{r50(wk['close']):,}", "End of the week", "बंद"],
+                      ["📈" if up else "📉", f"Week: {pc:+.1f}%", "vs the week before", "percent" if pr else "सपाट"],
+                      ["↕️", f"Range {r50(wk['low']):,}–{r50(wk['high']):,}", "Week low to high", "range"]]}}))
+        if kind == "sat" and wk["days"]:
+            bd = max(wk["days"], key=lambda x: x[1]); wd = min(wk["days"], key=lambda x: x[1])
+            S.append(("les", f"सबसे अच्छा दिन {_DAYS[bd[0]][0]} रहा, और सबसे कमज़ोर दिन {_DAYS[wd[0]][0]}।", [], "",
+                      {"title": "BEST AND WEAKEST DAY", "viz": {"type": "cards", "items": [
+                          ["🚀", f"Best day: {_DAYS[bd[0]][1]} {bd[1]:+.1f}%", "Nifty daily move", "अच्छा"],
+                          ["🐢", f"Weakest day: {_DAYS[wd[0]][1]} {wd[1]:+.1f}%", "Nifty daily move", "कमज़ोर"]]}}))
+        pp = (wk["high"] + wk["low"] + wk["close"]) / 3; s1 = 2 * pp - wk["high"]; r1 = 2 * pp - wk["low"]
+        S.append(("les", f"इस हफ़्ते के reference levels: support करीब {r50(s1):,}, pivot करीब {r50(pp):,}, और resistance करीब {r50(r1):,}। ये भविष्यवाणी नहीं हैं, पिछले हफ़्ते की high, low और close से निकले reference levels हैं।", [], "",
+                  {"title": "REFERENCE LEVELS", "viz": {"type": "cards", "items": [
+                      ["🟢", f"Support ~{r50(s1):,}", "From last week's data", "support"],
+                      ["⚪", f"Pivot ~{r50(pp):,}", "Middle reference", "pivot"],
+                      ["🔴", f"Resistance ~{r50(r1):,}", "Not a prediction", "resistance"]]}}))
+    S.append(("les", "इस हफ़्ते की checklist: पहला, events देखिए, जैसे RBI, global data और company results। दूसरा, हर trade में risk तय कीजिए। तीसरा, plan लिखकर रखिए।", [], "",
+              {"title": "THIS WEEK'S CHECKLIST", "viz": {"type": "cards", "items": [
+                  ["📅", "Check the calendar", "RBI, global data, results", "events"],
+                  ["🛑", "Fix risk per trade", "Stop-loss before entry", "risk"],
+                  ["📝", "Write your plan", "Before the market opens", "plan"]]}}))
+    S.append(("les", "वीकेंड के तीन काम: पिछले हफ़्ते के trades का journal देखिए, levels चार्ट पर मार्क कीजिए, और daily loss की सीमा तय कीजिए।", [], "",
+              {"title": "BEFORE THE NEXT SESSION", "viz": {"type": "timeline", "items": [
+                  ["1", "Review last week's journal", "", "journal"], ["2", "Mark levels on the chart", "", "levels"], ["3", "Set a daily loss limit", "", "सीमा"]]}}))
+    S.append(("cta", "ऐसी ही तैयारी के लिए फॉलो कीजिए। अगला morning reel अगले trading दिन सुबह आठ बजे मिलेगा।", ["follow"], "Follow for the next morning reel at 8 AM."))
+    return S
+
+def render_weekend(d, kind, out=None, engine="auto"):
+    """Closed-day morning reel: kind = 'sat' (Week in Review), 'sun' (Week Ahead) or 'hol' (market holiday)."""
+    out = out or os.path.join(HERE, "out_xweekend"); wk = _weekly_nifty(); S = weekend_scenes(kind, wk); D = _base(d)
+    os.environ.setdefault("THEME_WEEKEND", "light")
+    tw = {"sat": [("WEEK IN", 0), ("REVIEW", 1)], "hol": [("MARKET", 0), ("HOLIDAY", 1)]}.get(kind, [("WEEK", 0), ("AHEAD", 1)])
+    sub = {"sat": "Nifty's week in numbers", "hol": "Use the day to prepare"}.get(kind, "Levels, events and your plan")
+    D.update(label={"sat": "WEEK IN REVIEW", "hol": "MARKET HOLIDAY"}.get(kind, "WEEK AHEAD"), edu=dict(title=" ".join(w for w, _ in tw), subtitle=sub, title_words=tw, art="chart"),
+             cta=dict(a="FOLLOW FOR", b="THE NEXT MARKET DAY", note="Morning reel at 8 AM on trading days"))
+    r = _render("weekend", S, D, out, engine, "weekend_explained")
+    head = {"sat": "Week in Review", "hol": "Market holiday", "sun": "Week Ahead"}[kind]
+    r["caption"] = f"{head} 📅\n\n" + ("Last week's picture, reference levels (not predictions) and a checklist for the week.\n\n" if wk else "A checklist for the week: calendar, risk per trade and a written plan.\n\n") + \
+        "📌 Save this checklist.\n💬 What is your plan for the week?\n\nEducational only · Not investment advice.\n\n#stockmarketindia #nifty50 #weeklyplan #tradingplan #tradestationn"
     return r
 
 if __name__ == "__main__":
