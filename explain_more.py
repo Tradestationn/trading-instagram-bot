@@ -200,10 +200,13 @@ def render_series(d, sc, out=None, engine="auto"):
     out = out or os.path.join(HERE, "out_xseries"); rows = sc["scenes"]; S = []
     for i, (v, c, viz) in enumerate(rows):
         sid = "lt" if i == 0 else ("cta" if i == len(rows) - 1 else "les")
-        S.append((sid, v, [], c, {"title": sc["topic"], "viz": viz} if sid == "les" else {}))
+        S.append((sid, v, [], M.hinglish_latin(c), {"title": sc["topic"], "viz": viz} if sid == "les" else {}))
     D = _base(d)
     D.update(label=sc["label"], edu=dict(title=sc["topic"], subtitle=sc["subtitle"], title_words=sc["title_words"], art=sc.get("art")), cta=sc["cta"])
     r = _render("reel", S, D, out, engine, "series_explained"); r["caption"] = sc["caption"]
+    try:   # cover image from the title scene (no hook card on the 8 PM reel)
+        th = f"{out}/cover.jpg"; subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", "1.2", "-i", r["path"], "-frames:v", "1", th], check=True); r["thumb"] = th
+    except Exception as e2: print("cover skipped:", e2)
     return r
 
 def render_quote(d, sc, out=None, engine="auto"):

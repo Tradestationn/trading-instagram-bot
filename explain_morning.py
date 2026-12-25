@@ -324,11 +324,28 @@ _HG = [
  ("डोजी", "doji"), ("पैटर्न", "pattern"), ("स्ट्रक्चर", "structure"), ("मार्जिन", "margin"), ("लेवल", "level"), ("हाई", "high"), ("लो", "low"), ("डिपॉज़िट", "deposit"), ("क्रेडिट कार्ड", "credit card"),
  ("डेबिट कार्ड", "debit card"), ("लोन", "loan"), ("नेटबैंकिंग", "netbanking"), ("मोबाइल बैंकिंग", "mobile banking"), ("ऐप", "app"), ("बैंक", "bank"), ("शेयर", "share"),
 ]
+
+# --- more Hinglish for the 8 PM series: money words in English (interest, income, deposit ...)
+_HG += [("कमाता कैसे है", "कैसे earn करता है"), ("कमाता", "earn करता"), ("कमाता है", "earn करता है"), ("कमाती है", "earn करती है"), ("कमाते हैं", "earn करते हैं"), ("कमाई", "income"), ("ब्याज", "interest"), ("जमा", "deposit"),
+        ("पैसों", "money"), ("पैसे", "money"), ("पैसा", "money"), ("फ़र्क", "difference"), ("कंपनियाँ", "companies"), ("कंपनी", "company"), ("बाज़ार", "market"),
+        ("टैक्स", "tax"), ("कार्ड", "card"), ("ब्रांड", "brand"), ("जवाब", "answer"), ("कमेंट", "comment"), ("कहानी", "story"), ("तेल", "oil"), ("घोषित", "declared"),
+        ("इस्तेमाल", "use"), ("खरीदने", "buying"), ("बेचने", "selling"), ("चीज़ें", "things"), ("साल", "year")]
 _HG = sorted(set(_HG), key=lambda kv: -len(kv[0]))
 _HG_RE = [(re.compile(r"(?<![\u0900-\u0963\u0966-\u097F])" + re.escape(a) + r"(?![\u0900-\u0963\u0966-\u097F])"), b) for a, b in _HG]
 def hinglish(text):
     if os.environ.get("HINGLISH_VOICE", "1") == "0" or not text: return text
     for rx, b in _HG_RE: text = rx.sub(b, text)
+    return text
+
+_HGL = [("kamata kaise hai", "kaise earn karta hai"), ("kamata hai", "earns"), ("kamati hai", "earns"), ("kamaata hai", "earns"), ("kamai", "income"), ("kamayi", "income"), ("byaj", "interest"), ("munafa", "profit"), ("munafe", "profit"),
+        ("jama", "deposit"), ("rakam", "amount"), ("karobar", "business"), ("paisa", "money"), ("paise", "money"), ("fark", "difference"), ("timahi", "quarter"), ("nuksan", "loss"), ("ghata", "loss"),
+        ("sabse bada", "biggest"), ("sabse badi", "biggest"), ("sabse bade", "biggest"), ("kareeb", "around"), ("kampani", "company"), ("bazaar", "market"), ("tel ", "oil ")]
+_HGL_RE = [(re.compile(r"\b" + re.escape(a), re.I), b) for a, b in sorted(_HGL, key=lambda kv: -len(kv[0]))]
+def hinglish_latin(text):
+    """Romanised Hindi caption words -> English money words (byaj -> interest, kamai -> income)."""
+    if os.environ.get("HINGLISH_VOICE", "1") == "0" or not text: return text
+    for rx, b in _HGL_RE:
+        text = rx.sub(lambda mo, b=b: (b[0].upper() + b[1:]) if mo.group(0)[:1].isupper() else b, text)
     return text
 def hindi_numbers(text): return hinglish(_hindi_numbers_raw(text))
 

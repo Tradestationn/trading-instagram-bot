@@ -402,6 +402,7 @@ def run(slot, dry_run=False, demo=False):
         result = render_slot(slot, data, content)
     try:
         if result.get("own_hook"): raise RuntimeError("animated reel has its own title scene")
+        if slot == "reel" and os.environ.get("HOOK_REEL", "0") != "1": raise RuntimeError("8 PM reel starts directly (no hook card)")
         from hook_engine import add_hook
         result = add_hook(slot, data, content, result)     # 2-second hook card in front of the reel + cover image
     except Exception as e:
