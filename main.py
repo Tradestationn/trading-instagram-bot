@@ -134,7 +134,11 @@ def _preview(slot, w, d, eng):
     elif w == "closing":
         from explain_more import render_closing; r = render_closing(d, engine=eng)
     elif w == "quiz":
-        from explain_more import render_quiz; from content_engine import TRADING_QUIZZES; r = render_quiz(d, TRADING_QUIZZES[0], engine=eng)
+        from content_engine import TRADING_QUIZZES
+        if os.environ.get("QUIZ_STORY", "1") != "0":
+            from quiz_reel import render_quiz_story; r = render_quiz_story(d, TRADING_QUIZZES[0], day=get_ist_now().date(), engine=eng)
+        else:
+            from explain_more import render_quiz; r = render_quiz(d, TRADING_QUIZZES[0], engine=eng)
     elif w == "quote":
         from explain_more import render_quote; from quotes_daily import today_script
         r = render_quote(d, today_script(get_ist_now().date()), engine=eng)
@@ -394,7 +398,15 @@ def run(slot, dry_run=False, demo=False):
         try:
             import explain_more as EM
             _eng = os.environ.get("FORCE_VOICE", "").strip() or ("silent" if demo else "auto")
-            result = EM.render_closing(data, engine=_eng) if slot == "closing" else EM.render_quiz(data, content["quiz"], engine=_eng)
+            if slot == "quiz" and os.environ.get("QUIZ_STORY", "1") != "0":
+                try:
+                    from quiz_reel import render_quiz_story
+                    result = render_quiz_story(data, content["quiz"], day=get_ist_now().date(), engine=_eng)
+                except Exception as e:
+                    print(f"Animated quiz game reel failed ({type(e).__name__}: {e}) - using the previous quiz reel")
+                    result = None
+            if result is None:
+                result = EM.render_closing(data, engine=_eng) if slot == "closing" else EM.render_quiz(data, content["quiz"], engine=_eng)
         except Exception as e:
             print(f"Animated {slot} reel failed ({type(e).__name__}: {e}) - using the standard reel")
             result = None
