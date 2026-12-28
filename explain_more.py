@@ -87,7 +87,8 @@ def _render(slot, S, D, out, engine, name):
     try:
         import footage
         arts = [(D.get("edu") or {}).get("art")] + [q[0] for r_ in sc for q in ((r_.get("x") or {}).get("viz") or {}).get("items", []) if (r_.get("x") or {}).get("viz", {}).get("type") == "illo"]
-        D["clips"] = footage.prepare([a for a in arts if a], out)
+        arts = [a for a in arts if a] or ["desk"]
+        D["clips"] = footage.prepare(arts, out)
     except Exception as e:
         print("footage skipped:", e); D["clips"] = {}
     from pathlib import Path

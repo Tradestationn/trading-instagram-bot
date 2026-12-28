@@ -339,10 +339,11 @@ function frameAt(nm,tt){const c=CLIPS[nm];if(!c||!c.arr.length)return null;const
 function drawFull(nm,tt,alpha){const fr=frameAt(nm,tt);if(!fr)return false;const [a,b,f]=fr,z=1+.06*Math.min(1,tt/5);x.save();x.globalAlpha=alpha;const sc=Math.max(1080/a.naturalWidth,1920/a.naturalHeight)*z,w=a.naturalWidth*sc,h=a.naturalHeight*sc;x.drawImage(a,(1080-w)/2,(1920-h)/2,w,h);if(b&&b.complete&&b.naturalWidth&&f>.02){x.globalAlpha=alpha*f;x.drawImage(b,(1080-w)/2,(1920-h)/2,w,h)}x.restore();return true}
 function fsShade(){const g=x.createLinearGradient(0,0,0,1920);g.addColorStop(0,'rgba(7,12,26,.78)');g.addColorStop(.3,'rgba(7,12,26,.35)');g.addColorStop(.62,'rgba(7,12,26,.42)');g.addColorStop(1,'rgba(7,12,26,.92)');x.fillStyle=g;x.fillRect(0,0,1080,1920)}
 function activeIdx(sc,tl){const it=((sc.x||{}).viz||{}).items||[];let a=0;it.forEach((q,i)=>{BT=sc.beats||[];if(tl>=T(i,.15+i*.5))a=i});return a}
-function fsLayer(sc,tl){let nmA=null,nmB=null,tA=0;
+function fsLayer(sc,tl){let nmA=null,nmB=null,tA=tl;
  if(sc.id==='les'&&sc.x&&sc.x.viz&&sc.x.viz.type==='illo'){const it=sc.x.viz.items;BT=sc.beats||[];const a=activeIdx(sc,tl);nmA=it[a][0];tA=Math.max(0,tl-T(a,0));if(a>0&&tl-T(a,0)<.45)nmB=it[a-1][0]}
  else if(sc.id==='lt'&&D.edu&&D.edu.art){nmA=D.edu.art;tA=tl}
  else if(sc.id==='cta'&&D.edu&&D.edu.art&&D.edu.art!=='vs'){nmA=D.edu.art;tA=tl+2}
+ if((!nmA||!CLIPS[nmA])&&CLIPS.desk){nmA='desk';tA=(sc.s||0)+tl}
  if(!nmA||!CLIPS[nmA])return;if(nmB&&CLIPS[nmB])drawFull(nmB,tA+2,1);drawFull(nmA,tA,nmB?ez(tA/.45):1);fsShade()}
 function pz(s){if(!s)return null;const m=/(₹\s?\d[\d,]*\.?\d*\s?(?:k\s?)?(?:lakh\s?Cr|Cr|crore\+?)?|\d[\d,]*\.?\d*\s?(?:crore\+?|lakh\s?Cr|Cr|%))/i.exec(s);if(!m)return null;const t=m[0],nm_=/\d[\d,]*\.?\d*/.exec(t),num=nm_[0],pre=t.slice(0,nm_.index),suf=t.slice(nm_.index+num.length);const lab=(s.slice(0,m.index)+' '+s.slice(m.index+t.length)).replace(/\s+/g,' ').replace(/^[\s·]+|[\s·]+$/g,'').trim();
  return {pre:pre,suf:suf,val:parseFloat(num.replace(/,/g,'')),dec:(num.split('.')[1]||'').length,lab:lab}}

@@ -117,7 +117,7 @@ jobs:
         if: env.MANUAL == '1' || (steps.done.outputs.cache-hit != 'true' && steps.ig.outputs.cache-hit != 'true')
         run: |
           sudo apt-get update
-          sudo apt-get install -y fonts-dejavu-core fonts-liberation fonts-noto-core ffmpeg
+          sudo apt-get install -y fonts-dejavu-core fonts-liberation fonts-noto-core ffmpeg blender
 
       - name: Cache free Hindi voice model
         if: env.SLOT == 'voicetest_parler' || (env.SLOT == 'reel' && vars.USE_PARLER == '1')
@@ -197,6 +197,8 @@ jobs:
         if: env.MANUAL == '1' || (steps.done.outputs.cache-hit != 'true' && steps.ig.outputs.cache-hit != 'true')
         env:
           PYTHONUNBUFFERED: "1"
+          SKIT_CLOSING: "0"
+          QUIZ_STORY: "0"
           WAIT_FOR_SLOT: ${{ env.MANUAL != '1' && '1' || '0' }}
           IG_SESSIONID: ${{ secrets.IG_SESSIONID }}
           IG_USERNAME: ${{ secrets.IG_USERNAME }}

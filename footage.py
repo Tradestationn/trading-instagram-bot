@@ -3,7 +3,9 @@
 Needs ONE of: PIXABAY_API_KEY, PEXELS_API_KEY, or HF_TOKEN (all have free tiers without a card).
 Without any key, or if everything fails, the reels use the drawn illustrations instead.
 Set FOOTAGE_PROVIDER=hf to prefer Hugging Face AI video over stock footage."""
-import os, re, subprocess
+import os, re, shutil, subprocess
+
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 QUERY = {
     "tower": "mobile network tower", "pump": "petrol pump fuel station", "refinery": "oil refinery", "barrel": "oil barrels",
@@ -112,12 +114,38 @@ def _generate_hf(query, mp4_path):
     return False
 
 
+def _render_blender(d, seconds=4, fps=24):
+    """Render a 3D trading room clip via headless Blender (free, zero API keys)."""
+    blender_bin = shutil.which("blender")
+    if not blender_bin:
+        return False
+    script = os.path.join(HERE, "blender_scene.py")
+    if not os.path.exists(script):
+        return False
+    cache_dir = os.path.join(os.path.dirname(os.path.abspath(d)), "_blender_cache")
+    cached = sorted(x for x in os.listdir(cache_dir) if x.endswith(".jpg")) if os.path.isdir(cache_dir) else []
+    if len(cached) < 12:
+        os.makedirs(cache_dir, exist_ok=True)
+        print(f"footage blender: rendering {seconds}s @ {fps}fps...")
+        r = subprocess.run([blender_bin, "--background", "--python", script, "--", cache_dir, str(seconds), str(fps), "desk"], capture_output=True, text=True, timeout=600)
+        if r.returncode != 0:
+            print("footage blender failed:", (r.stderr or r.stdout)[-300:])
+            return False
+        cached = sorted(x for x in os.listdir(cache_dir) if x.endswith(".jpg"))
+    if len(cached) < 12:
+        return False
+    for fn in cached:
+        shutil.copy2(os.path.join(cache_dir, fn), os.path.join(d, fn))
+    return True
+
+
 def get_frames(art, outdir):
     """-> {'dir': 'clips/<art>', 'n': frames, 'fps': FPS} (paths relative to the page) or None. Never raises."""
     pk = os.environ.get("PIXABAY_API_KEY", "").strip()
     xk = os.environ.get("PEXELS_API_KEY", "").strip()
     hk = os.environ.get("HF_TOKEN", "").strip()
-    if not (pk or xk or hk) or os.environ.get("FOOTAGE", "1") == "0" or not art:
+    has_blender = bool(shutil.which("blender"))
+    if not (pk or xk or hk or has_blender) or os.environ.get("FOOTAGE", "1") == "0" or not art:
         return None
     query = QUERY.get(art) or re.sub(r"[_-]+", " ", str(art)).strip()
     if not query:
@@ -128,10 +156,16 @@ def get_frames(art, outdir):
         d = os.path.join(outdir, rel)
         os.makedirs(d, exist_ok=True)
         mp4 = os.path.join(d, "src.mp4")
-        prefer_hf = os.environ.get("FOOTAGE_PROVIDER", "").strip().lower() == "hf"
+        prefer = os.environ.get("FOOTAGE_PROVIDER", "").strip().lower()
         got_video = False
 
-        if prefer_hf and hk:
+        if prefer == "blender" or (not pk and not xk and not hk and has_blender):
+            if _render_blender(d, seconds=4, fps=FPS):
+                n = len([x for x in os.listdir(d) if x.endswith(".jpg")])
+                print(f"footage: {art} ok via blender ({n} frames @ {FPS}fps)")
+                return {"dir": rel, "n": n, "fps": FPS}
+
+        if prefer == "hf" and hk:
             got_video = _generate_hf(query, mp4)
 
         if not got_video and (pk or xk):
@@ -144,8 +178,14 @@ def get_frames(art, outdir):
                             f.write(ch)
                 got_video = True
 
-        if not got_video and not prefer_hf and hk:
+        if not got_video and prefer != "hf" and hk:
             got_video = _generate_hf(query, mp4)
+
+        if not got_video and has_blender:
+            if _render_blender(d, seconds=4, fps=FPS):
+                n = len([x for x in os.listdir(d) if x.endswith(".jpg")])
+                print(f"footage: {art} ok via blender ({n} frames @ {FPS}fps)")
+                return {"dir": rel, "n": n, "fps": FPS}
 
         if not got_video:
             print(f"footage: no clip for {art}")
