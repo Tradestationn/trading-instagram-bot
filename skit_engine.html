@@ -275,7 +275,7 @@ function genSkit(cfg){const kit=cfg.set==='kitchen';const by=kit?GY-150:GY+50;
   pop(700,GY-560,cfg.pop,16.5,t,'#ffe14d',-.08)}}}
 // ---------- frame
 const S0=SK[D.skit]||genSkit(D.cfg);CAMK=S0.cam;SHAKES=S0.shakes;
-function vignette(){const g=ctx.createRadialGradient(W/2,H/2,H*.28,W/2,H/2,H*.75);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(40,20,5,.32)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
+function vignette(){const g=ctx.createRadialGradient(W/2,H*.45,H*.18,W/2,H*.45,H*.68);g.addColorStop(0,'rgba(255,215,140,.06)');g.addColorStop(.55,'rgba(0,0,0,.12)');g.addColorStop(1,'rgba(4,8,20,.68)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
 window.TOTAL=D.total;
 window.render=function(tr){const t=tn(tr);ctx.clearRect(0,0,W,H);ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);let[cx,cy,z]=camAt(t);const sh=shake(t);cx+=Math.sin(t*1.3)*4+Math.sin(t*43)*sh;cy+=Math.cos(t*1.1)*3+Math.cos(t*37)*sh;
  ctx.save();ctx.translate(W/2,H*.46);ctx.scale(z,z);ctx.translate(-cx,-cy);S0.world(t);ctx.restore();vignette();

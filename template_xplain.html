@@ -21,17 +21,32 @@ const BG3D=(function(){
   scene.fog=new THREE.FogExp2(DK?0x050a18:0xeef2ff,0.036);
   const cam=new THREE.PerspectiveCamera(42,1080/1920,0.1,120);
 
-  // Lighting: one warm golden focal glow + cool emerald/blue rim
-  scene.add(new THREE.AmbientLight(DK?0x1e293b:0xdbeafe,DK?1.1:1.8));
-  const keyLight=new THREE.PointLight(0xfbbf24,4.8,36,1.4);
-  keyLight.position.set(2.5,5.5,4.5);
+  // Lighting: overhead pendant lamp pool + cool emerald/blue rim
+  scene.add(new THREE.AmbientLight(DK?0x111827:0xdbeafe,DK?0.85:1.8));
+  const keyLight=new THREE.PointLight(0xfbbf24,5.4,32,1.3);
+  keyLight.position.set(0,5.2,0.5);
   scene.add(keyLight);
-  const rimGreen=new THREE.PointLight(0x22c55e,2.6,30,1.5);
-  rimGreen.position.set(-7,4,-4);
+  const spot=new THREE.SpotLight(0xfde68a,4.2,35,Math.PI/4.2,0.55,1.2);
+  spot.position.set(0,6.8,-0.5);
+  spot.target.position.set(0,-1.8,-2.5);
+  scene.add(spot);scene.add(spot.target);
+  const rimGreen=new THREE.PointLight(0x22c55e,2.4,30,1.5);
+  rimGreen.position.set(-7,3.5,-4);
   scene.add(rimGreen);
-  const rimBlue=new THREE.PointLight(0x3b82f6,2.4,32,1.5);
+  const rimBlue=new THREE.PointLight(0x3b82f6,2.2,32,1.5);
   rimBlue.position.set(7,3,-6);
   scene.add(rimBlue);
+
+  // 3D Overhead Pendant Lamp (dark shade + warm glowing bulb)
+  const lampGrp=new THREE.Group();
+  const cord=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,4.5,8),new THREE.MeshBasicMaterial({color:0x1e293b}));
+  cord.position.y=2.25;
+  const shade=new THREE.Mesh(new THREE.ConeGeometry(1.15,0.85,24,1,true),new THREE.MeshStandardMaterial({color:0x0f172a,metalness:0.7,roughness:0.35,side:THREE.DoubleSide}));
+  const bulb=new THREE.Mesh(new THREE.SphereGeometry(0.24,16,16),new THREE.MeshBasicMaterial({color:0xfef08a}));
+  bulb.position.y=-0.28;
+  lampGrp.add(cord);lampGrp.add(shade);lampGrp.add(bulb);
+  lampGrp.position.set(0,5.4,-1.2);
+  scene.add(lampGrp);
 
   // Reflective dark floor + subtle grid
   const floor=new THREE.Mesh(
@@ -142,10 +157,10 @@ function hdr(t){rr(36,44,1008,88,24,DK?'rgba(8,13,28,.62)':'rgba(255,255,255,.85
  rr(36,144,1008,6,3,DK?'rgba(255,255,255,.12)':LINE);rr(36,144,1008*cl(t/D.dur),6,3,GD)}
 function foot(){tx('Educational only · Not investment advice',540,1875,20,MUT,'center',700)}
 function caption(sc,tl,sd){const words=(sc.cap||sc.text).split(' '),prog=cl((tl-.25)/(sd-.9));
- const per=22,lines=[];let ln=[];words.forEach(w=>{const cur=ln.concat(w).join(' ');if(cur.length>per&&ln.length){lines.push(ln);ln=[w]}else ln.push(w)});lines.push(ln);
- const maxW=880,fs0=48,lh=fs0*1.3,cnt=Math.min(3,lines.length),cw=Math.floor(prog*words.length+.7);let acc=0,cur=0;lines.forEach((L,i)=>{if(acc<=cw-1)cur=i;acc+=L.length});
- const first=Math.max(0,Math.min(lines.length-cnt,cur-cnt+1)),y0=1560-(cnt-1)*lh/2+fs0*.35;let k=0;lines.slice(0,first).forEach(L=>k+=L.length);
- x.save();x.shadowColor='rgba(0,0,0,.92)';x.shadowBlur=18;x.shadowOffsetY=4;
+ const per=16,lines=[];let ln=[];words.forEach(w=>{const cur=ln.concat(w).join(' ');if((cur.length>per||ln.length>=3)&&ln.length){lines.push(ln);ln=[w]}else ln.push(w)});lines.push(ln);
+ const maxW=840,fs0=58,lh=fs0*1.28,cnt=Math.min(2,lines.length),cw=Math.floor(prog*words.length+.7);let acc=0,cur=0;lines.forEach((L,i)=>{if(acc<=cw-1)cur=i;acc+=L.length});
+ const first=Math.max(0,Math.min(lines.length-cnt,cur-cnt+1)),y0=1540-(cnt-1)*lh/2+fs0*.35;let k=0;lines.slice(0,first).forEach(L=>k+=L.length);
+ x.save();x.shadowColor='rgba(0,0,0,.95)';x.shadowBlur=22;x.shadowOffsetY=5;
  lines.slice(first,first+cnt).forEach((L,i)=>{const lineStr=L.join(' ');x.font=`900 ${fs0}px ${F}`;const lw=x.measureText(lineStr).width;const fs=lw>maxW?Math.floor(fs0*maxW/lw):fs0;x.font=`900 ${fs}px ${F}`;let px=540-x.measureText(lineStr).width/2;L.forEach(w=>{const wd=x.measureText(w+' ').width,idx=k++;if(prog*words.length>idx-.3){const hi=/[0-9%₹+\-]/.test(w)||sc.hi.some(h=>w.toLowerCase().replace(/[^a-z]/g,'')===h);x.fillStyle=hi?GD:INK;x.textAlign='left';x.fillText(w,px,y0+i*lh)}px+=wd})});
  x.restore()}
 
