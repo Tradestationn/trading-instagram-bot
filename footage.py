@@ -1,11 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Real stock footage & free AI video for reels (Pixabay, Pexels, or Hugging Face HF_TOKEN).
-Needs ONE of: PIXABAY_API_KEY, PEXELS_API_KEY, or HF_TOKEN (all have free tiers without a card).
-Without any key, or if everything fails, the reels use the drawn illustrations instead.
-Set FOOTAGE_PROVIDER=hf to prefer Hugging Face AI video over stock footage."""
+"""AI video & real stock footage for reels (Hugging Face HF_TOKEN, public Gradio Spaces, Pixabay, Pexels).
+All 4 options are free without a credit card. Without any key, public Gradio Spaces are tried automatically."""
 import os, re, shutil, subprocess
-
-HERE = os.path.dirname(os.path.abspath(__file__))
 
 QUERY = {
     "tower": "mobile network tower", "pump": "petrol pump fuel station", "refinery": "oil refinery", "barrel": "oil barrels",
@@ -16,10 +12,12 @@ QUERY = {
     "vs": "business competition", "trophy": "trophy winner",
     "bank": "bank building", "home": "house keys home loan", "piggy": "piggy bank savings", "card": "credit card payment", "phone": "mobile banking app smartphone",
     "atm": "atm cash withdrawal", "shield": "insurance protection",
+    "desk": "stock trader working at dark moody office desk with glowing candlestick charts and warm overhead lamp",
 }
 SECONDS = int(os.environ.get("FOOTAGE_SECONDS", "6"))
 FPS = int(os.environ.get("FOOTAGE_FPS", "24"))
 HF_MODELS = ("Wan-AI/Wan2.2-TI2V-5B", "Wan-AI/Wan2.1-T2V-14B", "zai-org/CogVideoX-5b")
+GRADIO_SPACES = ("Wan-AI/Wan2.1", "Lightricks/ltx-video-distilled", "zai-org/CogVideoX-5B-Space")
 
 
 def _pick_file(video):
@@ -55,7 +53,6 @@ def search_pixabay(query, key, tries=8):
     if r.status_code != 200:
         raise RuntimeError(f"Pixabay HTTP {r.status_code}")
     hits = [h for h in r.json().get("hits", []) if (h.get("duration") or 0) >= 3]
-    # Prefer vertical/portrait clips first, then any HD clip
     candidates = []
     for h in hits:
         vs = h.get("videos") or {}
@@ -99,11 +96,12 @@ def _generate_hf(query, mp4_path):
         print("footage hf: huggingface_hub not installed")
         return False
     client = InferenceClient(provider="auto", api_key=hf_token)
-    prompt = f"Cinematic realistic vertical 9:16 video of {query}, photorealistic, sharp focus, natural lighting, 4k"
+    prompt = f"Cinematic realistic vertical 9:16 video of {query}, photorealistic, dramatic warm lighting, sharp focus, 4k"
     model_override = os.environ.get("HF_VIDEO_MODEL", "").strip()
     models = (model_override,) if model_override else HF_MODELS
     for model in models:
         try:
+            print(f"footage hf: generating '{query}' with {model}...")
             video_bytes = client.text_to_video(prompt=prompt, model=model)
             if video_bytes:
                 with open(mp4_path, "wb") as f:
@@ -114,59 +112,55 @@ def _generate_hf(query, mp4_path):
     return False
 
 
-def _render_blender(d, seconds=4, fps=24):
-    """Render a 3D trading room clip via headless Blender (free, zero API keys)."""
-    blender_bin = shutil.which("blender")
-    if not blender_bin:
+def _generate_gradio(query, mp4_path):
+    """Fallback: generate a clip via public Hugging Face Gradio Spaces (zero API key needed)."""
+    try:
+        from gradio_client import Client
+    except ImportError:
+        print("footage gradio: gradio_client not installed")
         return False
-    script = os.path.join(HERE, "blender_scene.py")
-    if not os.path.exists(script):
-        return False
-    cache_dir = os.path.join(os.path.dirname(os.path.abspath(d)), "_blender_cache")
-    cached = sorted(x for x in os.listdir(cache_dir) if x.endswith(".jpg")) if os.path.isdir(cache_dir) else []
-    if len(cached) < 12:
-        os.makedirs(cache_dir, exist_ok=True)
-        print(f"footage blender: rendering {seconds}s @ {fps}fps...")
-        r = subprocess.run([blender_bin, "--background", "--python", script, "--", cache_dir, str(seconds), str(fps), "desk"], capture_output=True, text=True, timeout=600)
-        if r.returncode != 0:
-            print("footage blender failed:", (r.stderr or r.stdout)[-300:])
-            return False
-        cached = sorted(x for x in os.listdir(cache_dir) if x.endswith(".jpg"))
-    if len(cached) < 12:
-        return False
-    for fn in cached:
-        shutil.copy2(os.path.join(cache_dir, fn), os.path.join(d, fn))
-    return True
+    hf_token = os.environ.get("HF_TOKEN", "").strip() or None
+    prompt = f"Cinematic realistic vertical video of {query}, dramatic warm lighting, sharp focus, 4k"
+    for space in GRADIO_SPACES:
+        try:
+            print(f"footage gradio: trying {space} for '{query}'...")
+            client = Client(space, hf_token=hf_token)
+            res = client.predict(prompt, api_name="/predict")
+            vid_path = res.get("video") if isinstance(res, dict) else (res[0] if isinstance(res, (list, tuple)) else res)
+            if isinstance(vid_path, dict):
+                vid_path = vid_path.get("video") or vid_path.get("path")
+            if isinstance(vid_path, str) and os.path.exists(vid_path):
+                shutil.copy2(vid_path, mp4_path)
+                return True
+        except Exception as e:
+            print(f"footage gradio ({space}): {type(e).__name__}: {e}")
+    return False
 
 
 def get_frames(art, outdir):
     """-> {'dir': 'clips/<art>', 'n': frames, 'fps': FPS} (paths relative to the page) or None. Never raises."""
-    pk = os.environ.get("PIXABAY_API_KEY", "").strip()
-    xk = os.environ.get("PEXELS_API_KEY", "").strip()
-    hk = os.environ.get("HF_TOKEN", "").strip()
-    has_blender = bool(shutil.which("blender"))
-    if not (pk or xk or hk or has_blender) or os.environ.get("FOOTAGE", "1") == "0" or not art:
+    if os.environ.get("FOOTAGE", "1") == "0" or not art:
         return None
     query = QUERY.get(art) or re.sub(r"[_-]+", " ", str(art)).strip()
     if not query:
         return None
+    pk = os.environ.get("PIXABAY_API_KEY", "").strip()
+    xk = os.environ.get("PEXELS_API_KEY", "").strip()
+    hk = os.environ.get("HF_TOKEN", "").strip()
+    prefer = os.environ.get("FOOTAGE_PROVIDER", "ai").strip().lower()
     try:
         import requests
         rel = f"clips/{art}"
         d = os.path.join(outdir, rel)
         os.makedirs(d, exist_ok=True)
         mp4 = os.path.join(d, "src.mp4")
-        prefer = os.environ.get("FOOTAGE_PROVIDER", "").strip().lower()
         got_video = False
 
-        if prefer == "blender" or (not pk and not xk and not hk and has_blender):
-            if _render_blender(d, seconds=4, fps=FPS):
-                n = len([x for x in os.listdir(d) if x.endswith(".jpg")])
-                print(f"footage: {art} ok via blender ({n} frames @ {FPS}fps)")
-                return {"dir": rel, "n": n, "fps": FPS}
-
-        if prefer == "hf" and hk:
-            got_video = _generate_hf(query, mp4)
+        if prefer in ("ai", "hf"):
+            if hk:
+                got_video = _generate_hf(query, mp4)
+            if not got_video:
+                got_video = _generate_gradio(query, mp4)
 
         if not got_video and (pk or xk):
             link = find_link(query)
@@ -178,14 +172,11 @@ def get_frames(art, outdir):
                             f.write(ch)
                 got_video = True
 
-        if not got_video and prefer != "hf" and hk:
-            got_video = _generate_hf(query, mp4)
-
-        if not got_video and has_blender:
-            if _render_blender(d, seconds=4, fps=FPS):
-                n = len([x for x in os.listdir(d) if x.endswith(".jpg")])
-                print(f"footage: {art} ok via blender ({n} frames @ {FPS}fps)")
-                return {"dir": rel, "n": n, "fps": FPS}
+        if not got_video and prefer not in ("ai", "hf"):
+            if hk:
+                got_video = _generate_hf(query, mp4)
+            if not got_video:
+                got_video = _generate_gradio(query, mp4)
 
         if not got_video:
             print(f"footage: no clip for {art}")

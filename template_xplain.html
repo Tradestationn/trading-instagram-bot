@@ -337,7 +337,7 @@ function fitSz(s,maxW,sz){return Math.min(sz,Math.floor(maxW/(Math.max(1,s.lengt
 
 function frameAt(nm,tt){const c=CLIPS[nm];if(!c||!c.arr.length)return null;const n=c.arr.length,k=tt*c.fps,i=Math.floor(k),f=k-i,idx=j=>((j%n)+n)%n;const a=c.arr[idx(i)],b=c.fps<20?c.arr[idx(i+1)]:null;if(!a||!a.complete||!a.naturalWidth)return null;return [a,b,f]}
 function drawFull(nm,tt,alpha){const fr=frameAt(nm,tt);if(!fr)return false;const [a,b,f]=fr,z=1+.06*Math.min(1,tt/5);x.save();x.globalAlpha=alpha;const sc=Math.max(1080/a.naturalWidth,1920/a.naturalHeight)*z,w=a.naturalWidth*sc,h=a.naturalHeight*sc;x.drawImage(a,(1080-w)/2,(1920-h)/2,w,h);if(b&&b.complete&&b.naturalWidth&&f>.02){x.globalAlpha=alpha*f;x.drawImage(b,(1080-w)/2,(1920-h)/2,w,h)}x.restore();return true}
-function fsShade(){const g=x.createLinearGradient(0,0,0,1920);g.addColorStop(0,'rgba(7,12,26,.78)');g.addColorStop(.3,'rgba(7,12,26,.35)');g.addColorStop(.62,'rgba(7,12,26,.42)');g.addColorStop(1,'rgba(7,12,26,.92)');x.fillStyle=g;x.fillRect(0,0,1080,1920)}
+function fsShade(){const g=x.createLinearGradient(0,0,0,1920);g.addColorStop(0,'rgba(7,12,26,.55)');g.addColorStop(.3,'rgba(7,12,26,.14)');g.addColorStop(.65,'rgba(7,12,26,.20)');g.addColorStop(1,'rgba(7,12,26,.78)');x.fillStyle=g;x.fillRect(0,0,1080,1920)}
 function activeIdx(sc,tl){const it=((sc.x||{}).viz||{}).items||[];let a=0;it.forEach((q,i)=>{BT=sc.beats||[];if(tl>=T(i,.15+i*.5))a=i});return a}
 function fsLayer(sc,tl){let nmA=null,nmB=null,tA=tl;
  if(sc.id==='les'&&sc.x&&sc.x.viz&&sc.x.viz.type==='illo'){const it=sc.x.viz.items;BT=sc.beats||[];const a=activeIdx(sc,tl);nmA=it[a][0];tA=Math.max(0,tl-T(a,0));if(a>0&&tl-T(a,0)<.45)nmB=it[a-1][0]}

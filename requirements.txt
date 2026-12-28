@@ -10,3 +10,4 @@ tzdata>=2024.1
 edge-tts
 numpy
 huggingface_hub
+gradio_client
