@@ -5,9 +5,11 @@ Triggered by: python main.py --slot preview_3d
 import array
 import asyncio
 import json
+import math
 import os
 import shutil
 import subprocess
+import time
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -27,10 +29,45 @@ DIALOGUE = [
 ]
 
 
-async def _gen_edge(text, voice, pitch, out_mp3):
+async def _gen_edge(text, voice, out_mp3, use_rate=True):
     import edge_tts
-    comm = edge_tts.Communicate(text, voice=voice, rate="+6%", pitch=pitch)
+    if use_rate:
+        comm = edge_tts.Communicate(text, voice=voice, rate="+6%")
+    else:
+        comm = edge_tts.Communicate(text, voice=voice)
     await comm.save(out_mp3)
+
+
+def _synth_line(idx, spk, hi_txt, cap_txt, out_dir):
+    mp3 = os.path.join(out_dir, f"line_{idx}.mp3")
+    voice = "hi-IN-MadhurNeural" if spk == "A" else "hi-IN-SwaraNeural"
+    for attempt in range(2):
+        try:
+            asyncio.run(_gen_edge(hi_txt, voice, mp3, use_rate=(attempt == 0)))
+            if os.path.exists(mp3) and os.path.getsize(mp3) > 500:
+                return mp3
+        except Exception as e:
+            print(f"edge_tts attempt {attempt + 1} failed for line {idx}: {type(e).__name__}: {e}")
+            time.sleep(1.0)
+
+    import narrated_reel as nr
+    try:
+        path, _, _, eng = nr.synth(hi_txt, idx, out_dir, "auto")
+        print(f"line {idx}: synthesized via narrated_reel ({eng})")
+        return path
+    except Exception as e:
+        print(f"narrated_reel auto failed for line {idx}: {type(e).__name__}: {e}")
+
+    try:
+        path, _, _, eng = nr.synth(cap_txt, idx, out_dir, "flite")
+        print(f"line {idx}: synthesized via flite fallback")
+        return path
+    except Exception as e:
+        print(f"flite fallback failed for line {idx}: {type(e).__name__}: {e}")
+
+    path, _, _, _ = nr.synth(hi_txt, idx, out_dir, "silent")
+    print(f"line {idx}: using silent fallback")
+    return path
 
 
 def _envelope_24fps(audio_path, n_frames):
@@ -114,13 +151,12 @@ def render_3d_preview(out_dir=None):
     ]
 
     for i, (spk, hi_txt, cap_txt, hi_words) in enumerate(DIALOGUE):
-        mp3 = os.path.join(out_dir, f"line_{i}.mp3")
-        voice = "hi-IN-MadhurNeural" if spk == "A" else "hi-IN-SwaraNeural"
-        pitch = "+0Hz" if spk == "A" else "+4Hz"
-        asyncio.run(_gen_edge(hi_txt, voice, pitch, mp3))
-        d = _dur(mp3) + 0.25
+        audio_path = _synth_line(i, spk, hi_txt, cap_txt, out_dir)
+        d = _dur(audio_path) + 0.25
         nf = max(12, int(round(d * FPS)))
-        env = _envelope_24fps(mp3, nf)
+        env = _envelope_24fps(audio_path, nf)
+        if max(env) == 0.0:
+            env = [round(0.35 + 0.45 * abs(math.sin(k * 0.45)), 3) for k in range(nf)]
 
         if spk == "A":
             env_a.extend(env)
@@ -132,7 +168,7 @@ def render_3d_preview(out_dir=None):
         cam_pos, tgt_pos = cams[i % len(cams)]
         cuts.append({"start_frame": len(env_a) - nf + 1, "cam": cam_pos, "tgt": tgt_pos})
         line_spans.append({"s": t_cur, "e": t_cur + nf / FPS, "cap": cap_txt, "hi": hi_words})
-        audio_files.append((mp3, t_cur))
+        audio_files.append((audio_path, t_cur))
         t_cur += nf / FPS
 
     total_frames = len(env_a)
