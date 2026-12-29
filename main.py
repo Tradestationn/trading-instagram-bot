@@ -235,9 +235,6 @@ def run(slot, dry_run=False, demo=False):
             os.environ["KOKORO_VOICE_EN"] = v
             N.build(os.path.join("generated", f"voicetest_kokoro_{v}.mp4"), engine="kokoro", script=sc)
         return
-    if slot == "preview_3d":
-        from preview_3d import render_3d_preview
-        return render_3d_preview()
     if slot.startswith("preview_"):   # new-format reel with SAMPLE numbers and the Gemini voice (1 request each; falls back to Edge). Never posts.
         import shutil
         from data_fetcher import _demo_data
@@ -453,7 +450,7 @@ def run(slot, dry_run=False, demo=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--slot", choices=["morning", "quiz", "closing", "reel", "quote", "preview_quote", "preview_3d", "voicetest", "voicetest_parler", "voicetest_indicf5", "voicetest_sarvam", "voicetest_kokoro", "voicetest_gemini", "preview_morning", "preview_quiz", "preview_closing", "preview_reel", "preview_weekend_reel"] + [f"preview_series_{i}" for i in range(1, 8)], default="morning")
+    parser.add_argument("--slot", choices=["morning", "quiz", "closing", "reel", "quote", "preview_quote", "voicetest", "voicetest_parler", "voicetest_indicf5", "voicetest_sarvam", "voicetest_kokoro", "voicetest_gemini", "preview_morning", "preview_quiz", "preview_closing", "preview_reel", "preview_weekend_reel"] + [f"preview_series_{i}" for i in range(1, 8)], default="morning")
     parser.add_argument("--dry-run", action="store_true", help="render only, never post")
     parser.add_argument("--demo", action="store_true", help="use sample numbers (never posts)")
     args = parser.parse_args()
