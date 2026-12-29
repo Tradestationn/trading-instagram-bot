@@ -235,6 +235,9 @@ def run(slot, dry_run=False, demo=False):
             os.environ["KOKORO_VOICE_EN"] = v
             N.build(os.path.join("generated", f"voicetest_kokoro_{v}.mp4"), engine="kokoro", script=sc)
         return
+    if slot == "preview_3d":
+        from preview_3d import render_3d_preview
+        return render_3d_preview()
     if slot.startswith("preview_"):   # new-format reel with SAMPLE numbers and the Gemini voice (1 request each; falls back to Edge). Never posts.
         import shutil
         from data_fetcher import _demo_data
