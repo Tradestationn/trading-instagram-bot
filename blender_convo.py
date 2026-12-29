@@ -213,20 +213,18 @@ def build(tl_path, out_dir):
             obj["arm"].rotation_euler = (math.radians(55 - amp * 18 * math.sin(f_idx * 0.3)), 0, math.radians(-15))
             obj["arm"].keyframe_insert(data_path="rotation_euler", frame=f_idx)
 
-    # Constant-interpolation camera cuts per dialogue line
-    for cut in cuts:
+    # Hold-keyframe camera cuts per dialogue line (works across Blender 3.x / 4.x / 5.x)
+    for idx, cut in enumerate(cuts):
         f_start = int(cut["start_frame"])
         cam.location = tuple(cut["cam"])
         tgt.location = tuple(cut["tgt"])
         cam.keyframe_insert(data_path="location", frame=f_start)
         tgt.keyframe_insert(data_path="location", frame=f_start)
-        # Set CONSTANT interpolation so cuts snap cleanly
-        for obj in (cam, tgt):
-            if obj.animation_data and obj.animation_data.action:
-                for fc in obj.animation_data.action.fcurves:
-                    for kp in fc.keyframe_points:
-                        if int(kp.co.x) == f_start:
-                            kp.interpolation = "CONSTANT"
+        if idx + 1 < len(cuts):
+            f_hold = int(cuts[idx + 1]["start_frame"]) - 1
+            if f_hold > f_start:
+                cam.keyframe_insert(data_path="location", frame=f_hold)
+                tgt.keyframe_insert(data_path="location", frame=f_hold)
 
     bpy.context.scene.render.filepath = os.path.join(out_dir, "f")
     bpy.ops.render.render(animation=True)

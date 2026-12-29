@@ -179,7 +179,7 @@ def render_3d_preview(out_dir=None):
     blender_bin = shutil.which("blender")
     if not blender_bin:
         raise RuntimeError("Blender is not installed on this runner.")
-    subprocess.run([blender_bin, "--background", "--python", os.path.join(HERE, "blender_convo.py"), "--", tl_path, frames_dir], check=True)
+    subprocess.run([blender_bin, "--background", "--python-exit-code", "1", "--python", os.path.join(HERE, "blender_convo.py"), "--", tl_path, frames_dir], check=True)
 
     import math as _m  # ensure math is available in _overlay_captions
     globals()["math"] = _m
