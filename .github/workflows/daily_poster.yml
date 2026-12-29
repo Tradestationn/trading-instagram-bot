@@ -197,6 +197,7 @@ jobs:
         if: env.MANUAL == '1' || (steps.done.outputs.cache-hit != 'true' && steps.ig.outputs.cache-hit != 'true')
         env:
           PYTHONUNBUFFERED: "1"
+          SKIT_CLOSING: "0"
           WAIT_FOR_SLOT: ${{ env.MANUAL != '1' && '1' || '0' }}
           IG_SESSIONID: ${{ secrets.IG_SESSIONID }}
           IG_USERNAME: ${{ secrets.IG_USERNAME }}
