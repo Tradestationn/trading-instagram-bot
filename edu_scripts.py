@@ -264,6 +264,35 @@ SCRIPTS_EN = {
                     "2️⃣ The level should hold on the retest.\n3️⃣ A candle that closes back below resistance is a warning.\n\n"
                     "📌 Save this.\n💬 Which trap hurt you the most?"),
     },
+    "STOP LOSS HUNT: REAL LIFE VS CHART": {
+        "kind": "generic", "plabel": "REAL LIFE → CHART",
+        "title": "STOP LOSS HUNT", "subtitle": "Real Life vs Real Chart",
+        "title_words": [("STOP", 1), ("LOSS", 1), ("HUNT", 0)],
+        "takeaway": "Wait for the SL sweep + green reclaim candle before entering.",
+        "cta": _CTA, "foot": _FOOT,
+        "scenes": [
+            "Ever noticed how a hidden speed breaker on a dark highway catches speeding cars?",
+            "In the market, big players hunt the exact spot where everyone hides their stop loss.",
+            "Now look at the real chart. Price dips below support to trigger stops, then reverses hard.",
+            "Do not enter early. Wait for the sweep candle to close back above support with volume.",
+            "Trade the trap, not the crowd. Follow for daily trading lessons.",
+        ],
+        "viz": [
+            {"type": "illo", "items": [["highway_night", "HIDDEN TRAP", "Speeding cars hit it"]]},
+            {"type": "illo", "items": [["crowd_trap", "CROWD STOP LOSS", "Everyone exits together"]]},
+            {"type": "cx", "title": "REAL CHART · SL SWEEP & REVERSAL", "vol": True,
+             "lines": [[102, "RETAIL SL ZONE", "r"], [105, "SUPPORT", "b"]],
+             "candles": [[107,108,106,106.5,40],[106.5,107,105.2,105.6,38],[105.6,106.2,104.8,105.1,42],[105.1,105.6,100.4,104.8,125],[104.8,108.5,104.6,108.2,110],[108.2,111.5,107.9,111.2,118]],
+             "items": [["1. Wick sweeps SL zone", "r", 3], ["2. Green reclaim + volume", "g", 4]]},
+            {"type": "brk", "mode": "retest"},
+            None,
+        ],
+        "caption": ("Why does the market hit your Stop Loss and immediately reverse? 👇\n\n"
+                    "1️⃣ Big players look for clusters of retail stop losses.\n"
+                    "2️⃣ A sharp wick sweeps the SL zone to collect liquidity.\n"
+                    "3️⃣ Wait for the green reclaim candle with volume before entering.\n\n"
+                    "📌 Save this.\n💬 Has an SL sweep ever kicked you out right before a big move?"),
+    },
 }
 
 # company explainer scripts (8 PM, Mon-Fri)

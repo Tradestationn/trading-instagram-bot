@@ -12,6 +12,8 @@ QUERY = {
     "vs": "business competition", "trophy": "trophy winner",
     "bank": "bank building", "home": "house keys home loan", "piggy": "piggy bank savings", "card": "credit card payment", "phone": "mobile banking app smartphone",
     "atm": "atm cash withdrawal", "shield": "insurance protection",
+    "highway_night": "car driving dark highway night headlights",
+    "crowd_trap": "stock market traders busy trading floor",
     "desk": "stock trader working at dark moody office desk with glowing candlestick charts and warm overhead lamp",
 }
 SECONDS = int(os.environ.get("FOOTAGE_SECONDS", "6"))
