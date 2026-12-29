@@ -31,12 +31,6 @@ H = {
  ("रीटेस्ट का इंतज़ार कीजिए। मज़बूत ब्रेकआउट अक्सर टूटे हुए लेवल पर लौटकर टिकता है।", "Retest ka intezaar kijiye. Mazboot breakout aksar toote hue level par lautkar tikta hai."),
  ("जो कैंडल रेज़िस्टेंस के ऊपर जाकर नीचे बंद हो, वह सिग्नल नहीं, चेतावनी है।", "Jo candle resistance ke upar jaakar neeche band ho, woh signal nahin, chetawani hai."),
  ("बिना वॉल्यूम का ब्रेकआउट सिर्फ़ अफ़वाह है। रोज़ के लेसन के लिए फॉलो कीजिए।", "Bina volume ka breakout sirf afwah hai. Roz ke lesson ke liye follow kijiye.")],
-"STOP LOSS HUNT: REAL LIFE VS CHART": [
- ("जैसे रात के हाईवे पर छुपा स्पीड ब्रेकर तेज़ गाड़ी को रोकता है, वैसे ही बाज़ार में ट्रैप होता है।", "Jaise raat ke highway par chhupa speed breaker tez gaadi ko rokta hai, waise hi bazaar mein trap hota hai."),
- ("बड़े प्लेयर्स ठीक वहीं आते हैं, जहाँ ज़्यादातर रिटेल ट्रेडर्स अपना स्टॉप लॉस लगाते हैं।", "Bade players theek wahin aate hain, jahan zyadaatar retail traders apna stop loss lagate hain."),
- ("अब असली चार्ट देखिए। प्राइस सपोर्ट के नीचे जाकर स्टॉप हिट करता है, और फिर तेज़ी से ऊपर पलटता है।", "Ab asli chart dekhiye. Price support ke neeche jaakar stop hit karta hai, aur phir tezi se upar palat-ta hai."),
- ("जल्दी एंट्री मत लीजिए। स्वीप के बाद सपोर्ट के ऊपर ग्रीन कैंडल और वॉल्यूम का इंतज़ार कीजिए।", "Jaldi entry mat lijiye. Sweep ke baad support ke upar green candle aur volume ka intezaar kijiye."),
- ("भीड़ नहीं, ट्रैप को ट्रेड कीजिए। रोज़ के लेसन के लिए फॉलो कीजिए।", "Bheed nahin, trap ko trade kijiye. Roz ke lesson ke liye follow kijiye.")],
 "RELIANCE EXPLAINED": [
  ("आप रिलायंस का इस्तेमाल हर रोज़ करते हैं, चाहे आपको पता हो या नहीं।", "Aap Reliance ka istemaal har roz karte hain, chahe aapko pata ho ya nahin."),
  ("इसकी शुरुआत टेक्सटाइल और पॉलिएस्टर से हुई, धीरूभाई अंबानी के हाथों।", "Iski shuruaat textile aur polyester se hui, Dhirubhai Ambani ke haathon."),
